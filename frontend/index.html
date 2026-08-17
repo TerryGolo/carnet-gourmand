@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#C85A32">
+  <meta name="description" content="Carnet Gourmand - Vos recettes de cuisine personnelles, importées et optimisées pour la cuisine au quotidien.">
+  
+  <title>Carnet Gourmand 🍳 - Vos Recettes Maison</title>
+
+  <!-- Google Fonts: Playfair Display (Titres gourmands) & Plus Jakarta Sans (Corps lisible) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
+
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/cooking-mode.css">
+</head>
+<body>
+
+  <!-- ==================== HEADER & NAVIGATION ==================== -->
+  <header class="app-header">
+    <div class="header-container">
+      <a href="#" class="brand-logo" id="brand-logo" title="Retour à l'accueil">
+        <span class="brand-icon">🍳</span>
+        <div class="brand-text">
+          <span class="brand-name">Carnet Gourmand</span>
+          <span class="brand-tagline">Cuisine Maison & Secrets Culinaires</span>
+        </div>
+      </a>
+
+      <div class="header-actions">
+        <button id="btn-open-import" class="btn btn-secondary" title="Importer une recette depuis une URL">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+          <span>Importer URL</span>
+        </button>
+
+        <button id="btn-open-create" class="btn btn-primary" title="Créer une nouvelle recette">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          <span>Nouvelle Recette</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="app-main">
+    
+    <!-- Hero / Search & Filters Bar -->
+    <section class="hero-search-section">
+      <div class="search-box">
+        <div class="search-input-wrapper">
+          <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="search" id="search-input" placeholder="Rechercher par titre, ingrédient (ex: champignons, vanille), tag..." autocomplete="off">
+          <button id="btn-clear-search" class="btn-clear-search hidden" title="Effacer la recherche">✕</button>
+        </div>
+
+        <div class="sort-wrapper">
+          <label for="select-sort" class="sort-label">Trier par :</label>
+          <select id="select-sort" class="custom-select">
+            <option value="newest">Plus récentes</option>
+            <option value="oldest">Plus anciennes</option>
+            <option value="title">Nom (A-Z)</option>
+            <option value="prep_time">Préparation rapide</option>
+            <option value="total_time">Temps total</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Categories Filter Chips -->
+      <div class="categories-bar-wrapper">
+        <div class="categories-bar" id="categories-bar">
+          <!-- Populated dynamically: Toutes, Entrée, Plat, Dessert, Apéro... -->
+        </div>
+      </div>
+
+      <!-- Active Filter Tags & Quick Filters -->
+      <div class="filter-controls">
+        <div class="quick-toggles">
+          <button class="toggle-chip" id="toggle-favorites" data-active="false">
+            <span>⭐ Favoris</span>
+          </button>
+          <button class="toggle-chip" id="toggle-express" data-active="false">
+            <span>⚡ Express (≤ 30 min)</span>
+          </button>
+        </div>
+        <div class="active-tags-container" id="active-tags-container"></div>
+      </div>
+    </section>
+
+    <!-- Recipe Catalog Grid -->
+    <section class="recipes-section">
+      <div class="section-header">
+        <h2 class="section-title" id="recipes-count-heading">Toutes les recettes</h2>
+      </div>
+
+      <div class="recipes-grid" id="recipes-grid">
+        <!-- Recipe cards injected dynamically -->
+      </div>
+
+      <!-- Empty State -->
+      <div class="empty-state hidden" id="empty-state">
+        <div class="empty-icon">🍲</div>
+        <h3 class="empty-title">Aucune recette trouvée</h3>
+        <p class="empty-desc">Essayez de modifier vos filtres de recherche ou ajoutez une nouvelle recette gourmande.</p>
+        <button class="btn btn-primary" id="btn-empty-reset">Réinitialiser les filtres</button>
+      </div>
+
+      <!-- Loading skeleton -->
+      <div class="loading-grid hidden" id="loading-grid">
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== RECIPE DETAIL MODAL ==================== -->
+  <div class="modal-overlay hidden" id="detail-modal-overlay">
+    <div class="modal-card recipe-detail-modal" id="detail-modal">
+      <button class="modal-close-btn" id="btn-close-detail" title="Fermer (Échap)">✕</button>
+      <div class="detail-modal-content" id="detail-modal-content">
+        <!-- Injected dynamically by recipe-detail.js -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RECIPE CREATE / EDIT / IMPORT MODAL ==================== -->
+  <div class="modal-overlay hidden" id="form-modal-overlay">
+    <div class="modal-card recipe-form-modal" id="form-modal">
+      <button class="modal-close-btn" id="btn-close-form" title="Fermer">✕</button>
+      
+      <div class="form-modal-header">
+        <h2 class="form-modal-title" id="form-modal-title">Nouvelle Recette</h2>
+        <p class="form-modal-subtitle">Ajoutez vos ingrédients secrets ou importez directement depuis le web.</p>
+      </div>
+
+      <!-- Direct URL Import Bar inside Form -->
+      <div class="import-banner" id="import-banner">
+        <div class="import-input-group">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+          <input type="url" id="import-url-input" placeholder="Collez l'URL d'une recette (ex: Marmiton, 750g, blogs...)" autocomplete="off">
+          <button type="button" id="btn-do-import" class="btn btn-secondary">
+            <span class="btn-text">Importer</span>
+            <span class="btn-spinner hidden"></span>
+          </button>
+        </div>
+        <p class="import-hint">Supporte les sites de recettes populaires et les blogs culinaires.</p>
+      </div>
+
+      <form id="recipe-form" class="recipe-form">
+        <input type="hidden" id="form-recipe-id">
+
+        <!-- General Info Section -->
+        <div class="form-section">
+          <h3 class="form-section-title">1. Informations Générales</h3>
+          
+          <div class="form-row">
+            <div class="form-group flex-2">
+              <label for="form-title" class="form-label">Titre de la recette *</label>
+              <input type="text" id="form-title" class="form-control" placeholder="ex: Risotto Crémeux aux Cèpes" required>
+            </div>
+            <div class="form-group flex-1">
+              <label for="form-category" class="form-label">Catégorie</label>
+              <select id="form-category" class="form-control">
+                <option value="Plat">Plat</option>
+                <option value="Entrée">Entrée</option>
+                <option value="Dessert">Dessert</option>
+                <option value="Apéro">Apéro</option>
+                <option value="Petit-déjeuner">Petit-déjeuner</option>
+                <option value="Sauce">Sauce</option>
+                <option value="Boisson">Boisson</option>
+                <option value="Autre">Autre</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="form-description" class="form-label">Courte Description</label>
+            <textarea id="form-description" class="form-control" rows="2" placeholder="Une brève histoire ou présentation du plat..."></textarea>
+          </div>
+
+          <div class="form-row form-grid-4">
+            <div class="form-group">
+              <label for="form-prep-time" class="form-label">Prépa (min)</label>
+              <input type="number" id="form-prep-time" class="form-control" min="0" value="15">
+            </div>
+            <div class="form-group">
+              <label for="form-cook-time" class="form-label">Cuisson (min)</label>
+              <input type="number" id="form-cook-time" class="form-control" min="0" value="20">
+            </div>
+            <div class="form-group">
+              <label for="form-rest-time" class="form-label">Repos (min)</label>
+              <input type="number" id="form-rest-time" class="form-control" min="0" value="0">
+            </div>
+            <div class="form-group">
+              <label for="form-servings" class="form-label">Portions</label>
+              <input type="number" id="form-servings" class="form-control" min="1" max="50" value="4">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label for="form-difficulty" class="form-label">Difficulté</label>
+              <select id="form-difficulty" class="form-control">
+                <option value="Facile">Facile</option>
+                <option value="Moyen" selected>Moyen</option>
+                <option value="Difficile">Difficile</option>
+                <option value="Expert">Expert</option>
+              </select>
+            </div>
+            <div class="form-group flex-1">
+              <label for="form-cost" class="form-label">Coût</label>
+              <select id="form-cost" class="form-control">
+                <option value="Économique">Économique</option>
+                <option value="Moyen" selected>Moyen</option>
+                <option value="Élevé">Élevé</option>
+              </select>
+            </div>
+            <div class="form-group flex-2">
+              <label for="form-image-url" class="form-label">URL de l'image (photo)</label>
+              <input type="url" id="form-image-url" class="form-control" placeholder="https://...">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="form-tags" class="form-label">Tags (séparés par des virgules)</label>
+            <input type="text" id="form-tags" class="form-control" placeholder="ex: Italien, Végétarien, Sans Gluten, Réconfortant">
+          </div>
+        </div>
+
+        <!-- Ingredients Section -->
+        <div class="form-section">
+          <div class="form-section-header-flex">
+            <h3 class="form-section-title">2. Ingrédients</h3>
+            <button type="button" id="btn-add-ingredient" class="btn btn-sm btn-secondary">
+              + Ajouter un ingrédient
+            </button>
+          </div>
+          
+          <div id="form-ingredients-list" class="form-items-list">
+            <!-- Dynamic ingredient rows -->
+          </div>
+        </div>
+
+        <!-- Steps Section -->
+        <div class="form-section">
+          <div class="form-section-header-flex">
+            <h3 class="form-section-title">3. Étapes de Préparation</h3>
+            <button type="button" id="btn-add-step" class="btn btn-sm btn-secondary">
+              + Ajouter une étape
+            </button>
+          </div>
+          
+          <div id="form-steps-list" class="form-items-list">
+            <!-- Dynamic step rows -->
+          </div>
+        </div>
+
+        <!-- Notes / Secrets du Chef -->
+        <div class="form-section">
+          <h3 class="form-section-title">4. Astuces & Secrets du Chef</h3>
+          <div class="form-group">
+            <textarea id="form-notes" class="form-control" rows="2" placeholder="Conseils de cuisson, accords mets-vins, variantes d'ingrédients..."></textarea>
+          </div>
+        </div>
+
+        <!-- Form Actions -->
+        <div class="form-actions-bar">
+          <button type="button" id="btn-cancel-form" class="btn btn-tertiary">Annuler</button>
+          <button type="submit" id="btn-save-recipe" class="btn btn-primary">
+            <span>Enregistrer la recette</span>
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== IMMERSIVE COOKING MODE ==================== -->
+  <div class="cooking-overlay hidden" id="cooking-overlay">
+    <div class="cooking-container">
+      
+      <!-- Top Bar: Progress, WakeLock, Timer toggle, Close -->
+      <div class="cooking-top-bar">
+        <button id="btn-exit-cooking" class="btn-cooking-exit" title="Quitter le mode cuisine (Échap)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          <span>Quitter</span>
+        </button>
+
+        <div class="cooking-header-center">
+          <h2 class="cooking-recipe-title" id="cooking-title">Titre de la recette</h2>
+          <div class="cooking-wakelock-badge" id="wakelock-badge" title="Maintien de l'écran allumé actif">
+            <span class="pulse-dot"></span>
+            <span>Écran actif</span>
+          </div>
+        </div>
+
+        <div class="cooking-top-actions">
+          <button id="btn-toggle-cooking-ingredients" class="btn btn-sm btn-cooking-tools">
+            📋 Ingrédients
+          </button>
+        </div>
+      </div>
+
+      <!-- Progress bar -->
+      <div class="cooking-progress-bar-container">
+        <div class="cooking-progress-bar" id="cooking-progress-fill" style="width: 0%"></div>
+      </div>
+
+      <!-- Main Step Viewer -->
+      <div class="cooking-step-card">
+        <div class="cooking-step-meta">
+          <span class="cooking-step-badge" id="cooking-step-badge">Étape 1 / 5</span>
+          <span class="cooking-time-badge hidden" id="cooking-step-timer-badge">⏱️ 15 min</span>
+        </div>
+
+        <div class="cooking-instruction" id="cooking-instruction-text">
+          Chargement de l'étape...
+        </div>
+
+        <!-- Integrated Step Timer widget if step has timer -->
+        <div class="cooking-timer-widget hidden" id="cooking-timer-widget">
+          <div class="timer-display" id="cooking-timer-display">00:00</div>
+          <div class="timer-controls">
+            <button class="btn btn-primary btn-timer-action" id="btn-cooking-timer-start">Démarrer</button>
+            <button class="btn btn-secondary btn-timer-action" id="btn-cooking-timer-reset">Réinitialiser</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigation & Step Checkbox -->
+      <div class="cooking-bottom-bar">
+        <button id="btn-cooking-prev" class="btn btn-cooking-nav" disabled>
+          ← Étape précédente
+        </button>
+
+        <button id="btn-cooking-toggle-done" class="btn btn-cooking-check">
+          <span class="check-icon">✓</span>
+          <span id="cooking-toggle-label">Marquer comme faite</span>
+        </button>
+
+        <button id="btn-cooking-next" class="btn btn-cooking-nav btn-cooking-nav-primary">
+          Étape suivante →
+        </button>
+      </div>
+
+      <!-- Side drawer for ingredients reference during cooking -->
+      <div class="cooking-ingredients-drawer hidden" id="cooking-ingredients-drawer">
+        <div class="drawer-header">
+          <h3>Ingrédients (<span id="cooking-servings-count">4</span> pers.)</h3>
+          <button id="btn-close-cooking-ingredients" class="drawer-close-btn">✕</button>
+        </div>
+        <div class="drawer-body" id="cooking-ingredients-content"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Main Script Module -->
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

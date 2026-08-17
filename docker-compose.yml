@@ -1,0 +1,15 @@
+services:
+  carnet-gourmand:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: carnet-gourmand
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./frontend:/app/frontend
+      - ./backend:/app/backend
+    environment:
+      - CARNET_DATA_DIR=/app/data
+    restart: unless-stopped
