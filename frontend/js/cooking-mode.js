@@ -92,12 +92,16 @@ export const CookingModeComponent = {
   },
 
   async start(recipe, servings) {
+    if (!recipe) {
+      console.warn('CookingModeComponent: start called with null or undefined recipe');
+      return;
+    }
     this.recipe = recipe;
     this.currentServings = servings || recipe.base_servings || 4;
     this.currentStepIndex = 0;
     this.completedSteps.clear();
 
-    document.getElementById('cooking-title').textContent = recipe.title;
+    document.getElementById('cooking-title').textContent = recipe.title || 'Recette';
     document.getElementById('cooking-servings-count').textContent = this.currentServings;
     
     this.renderDrawerIngredients();

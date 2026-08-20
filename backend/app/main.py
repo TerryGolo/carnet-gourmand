@@ -3,14 +3,14 @@ from pathlib import Path
 from typing import List, Optional
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Depends, HTTPException, Query, status
+from fastapi import FastAPI, Depends, HTTPException, Query, Header, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from .database import engine, init_db, get_db
-from . import models, schemas, crud, scraper, sample_data
+from . import models, schemas, crud, scraper, sample_data, gemini_service
 
 
 @asynccontextmanager
@@ -40,6 +40,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def add_no_cache_headers(request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path.endswith((".js", ".css", ".html")) or path.startswith("/recettes") or path == "/":
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
 
 
 # ==================== RECIPE ENDPOINTS ====================
@@ -147,6 +158,119 @@ def toggle_recipe_favorite(recipe_id: int, db: Session = Depends(get_db)):
     response_data = schemas.RecipeResponse.model_validate(updated)
     response_data.total_time_min = total_time
     return response_data
+
+
+# ==================== AI RECIPE REFINEMENT (GEMINI) ====================
+
+@app.get("/api/ai/status", response_model=schemas.AIStatusResponse)
+def get_ai_status(x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-Api-Key")):
+    configured = gemini_service.is_configured(x_gemini_api_key)
+    return schemas.AIStatusResponse(configured=configured, model=gemini_service.GEMINI_MODEL)
+
+
+@app.post("/api/recipes/{recipe_id}/ai-refine", response_model=schemas.RecipeResponse)
+async def ai_refine_recipe(
+    recipe_id: int,
+    refine_req: Optional[schemas.AIRefineRequest] = None,
+    x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-Api-Key"),
+    db: Session = Depends(get_db)
+):
+    db_recipe = crud.get_recipe(db, recipe_id=recipe_id)
+    if not db_recipe:
+        raise HTTPException(status_code=404, detail="Recette introuvable")
+
+    recipe_dict = {
+        "title": db_recipe.title,
+        "description": db_recipe.description,
+        "category": db_recipe.category,
+        "prep_time_min": db_recipe.prep_time_min,
+        "cook_time_min": db_recipe.cook_time_min,
+        "rest_time_min": db_recipe.rest_time_min,
+        "base_servings": db_recipe.base_servings,
+        "difficulty": db_recipe.difficulty,
+        "cost": db_recipe.cost,
+        "image_url": db_recipe.image_url,
+        "source_url": db_recipe.source_url,
+        "notes": db_recipe.notes,
+        "is_favorite": db_recipe.is_favorite,
+        "tags": [t.name for t in db_recipe.tags],
+        "ingredients": [
+            {
+                "quantity": i.quantity,
+                "unit": i.unit,
+                "name": i.name,
+                "notes": i.notes,
+                "position": i.position
+            }
+            for i in db_recipe.ingredients
+        ],
+        "steps": [
+            {
+                "step_number": s.step_number,
+                "instruction": s.instruction,
+                "timer_seconds": s.timer_seconds
+            }
+            for s in db_recipe.steps
+        ]
+    }
+
+    api_key = (refine_req.api_key if refine_req else None) or x_gemini_api_key
+    custom_instructions = refine_req.custom_instructions if refine_req else None
+
+    try:
+        refined = await gemini_service.refine_recipe_with_ai(
+            recipe_dict,
+            provided_key=api_key,
+            custom_instructions=custom_instructions
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Échec de l'optimisation IA : {str(e)}")
+
+    recipe_update = schemas.RecipeUpdate(
+        title=refined.title,
+        description=refined.description,
+        category=refined.category,
+        prep_time_min=refined.prep_time_min,
+        cook_time_min=refined.cook_time_min,
+        rest_time_min=refined.rest_time_min,
+        base_servings=refined.base_servings,
+        difficulty=refined.difficulty,
+        cost=refined.cost,
+        image_url=refined.image_url or db_recipe.image_url,
+        source_url=refined.source_url or db_recipe.source_url,
+        notes=refined.notes,
+        tags=refined.tags,
+        ingredients=refined.ingredients,
+        steps=refined.steps
+    )
+
+    updated = crud.update_recipe(db, recipe_id=recipe_id, recipe_update=recipe_update)
+    total_time = (updated.prep_time_min or 0) + (updated.cook_time_min or 0) + (updated.rest_time_min or 0)
+    response_data = schemas.RecipeResponse.model_validate(updated)
+    response_data.total_time_min = total_time
+    return response_data
+
+
+@app.post("/api/ai/refine-draft", response_model=schemas.RecipeCreate)
+async def ai_refine_draft(
+    draft_req: schemas.AIRefineDraftRequest,
+    x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-Api-Key")
+):
+    api_key = draft_req.api_key or x_gemini_api_key
+    recipe_dict = draft_req.model_dump()
+    try:
+        refined = await gemini_service.refine_recipe_with_ai(
+            recipe_dict,
+            provided_key=api_key,
+            custom_instructions=draft_req.custom_instructions
+        )
+        return refined
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Échec de l'optimisation IA : {str(e)}")
 
 
 # ==================== SCRAPER & IMPORT ====================

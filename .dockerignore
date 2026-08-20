@@ -13,6 +13,9 @@ htmlcov/
 .git
 .gitignore
 .dockerignore
+.env
+.env.*
+*.env
 plan.md
 README.md
 data/*.db

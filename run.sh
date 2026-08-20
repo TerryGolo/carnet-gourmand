@@ -12,9 +12,44 @@ echo "=========================================="
 echo "🍳 Démarrage de Carnet Gourmand"
 echo "=========================================="
 
-# Default mode is docker
-MODE="${1:-docker}"
+# 1. Load .env file if present
+if [ -f "$PROJECT_DIR/.env" ]; then
+    echo "📄 Chargement des variables depuis .env..."
+    # Export non-comment lines
+    set -a
+    # shellcheck disable=SC1091
+    source "$PROJECT_DIR/.env" 2>/dev/null || true
+    set +a
+fi
 
+# 2. Parse arguments flexibly (e.g. ./run.sh docker GEMINI_API_KEY="xxx" or ./run.sh GEMINI_API_KEY="xxx")
+MODE="docker"
+
+for arg in "$@"; do
+    case "$arg" in
+        docker|local)
+            MODE="$arg"
+            ;;
+        GEMINI_API_KEY=*)
+            export GEMINI_API_KEY="${arg#GEMINI_API_KEY=}"
+            ;;
+        GOOGLE_API_KEY=*)
+            export GOOGLE_API_KEY="${arg#GOOGLE_API_KEY=}"
+            ;;
+        GCP_API_KEY=*)
+            export GCP_API_KEY="${arg#GCP_API_KEY=}"
+            ;;
+        AIza*|ya29.*)
+            export GEMINI_API_KEY="$arg"
+            ;;
+    esac
+done
+
+if [ -n "$GEMINI_API_KEY" ]; then
+    echo "✨ Clé Gemini détectée (${GEMINI_API_KEY:0:7}...${GEMINI_API_KEY: -4})"
+fi
+
+# 3. Execution modes
 if [ "$MODE" = "docker" ]; then
     echo "🐳 Mode Docker sélectionné"
     mkdir -p "$PROJECT_DIR/data"
@@ -24,9 +59,26 @@ if [ "$MODE" = "docker" ]; then
     
     echo "🚀 Lancement du conteneur..."
     docker rm -f carnet-gourmand 2>/dev/null || true
+
+    # Prepare environment options for docker run
+    ENV_ARGS=()
+    if [ -n "$GEMINI_API_KEY" ]; then
+        ENV_ARGS+=(-e "GEMINI_API_KEY=$GEMINI_API_KEY")
+    fi
+    if [ -n "$GOOGLE_API_KEY" ]; then
+        ENV_ARGS+=(-e "GOOGLE_API_KEY=$GOOGLE_API_KEY")
+    fi
+    if [ -n "$GCP_API_KEY" ]; then
+        ENV_ARGS+=(-e "GCP_API_KEY=$GCP_API_KEY")
+    fi
+    if [ -f "$PROJECT_DIR/.env" ]; then
+        ENV_ARGS+=(-v "$PROJECT_DIR/.env:/app/.env:ro")
+    fi
+
     docker run -d \
         --name carnet-gourmand \
         -p 8000:8000 \
+        "${ENV_ARGS[@]}" \
         -v "$PROJECT_DIR/data:/app/data" \
         -v "$PROJECT_DIR/frontend:/app/frontend" \
         -v "$PROJECT_DIR/backend:/app/backend" \
@@ -79,6 +131,6 @@ elif [ "$MODE" = "local" ]; then
 
 else
     echo "❌ Mode inconnu: $MODE"
-    echo "Usage: ./run.sh [docker|local]"
+    echo "Usage: ./run.sh [docker|local] [GEMINI_API_KEY=\"...\"]"
     exit 1
 fi

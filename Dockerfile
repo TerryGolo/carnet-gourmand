@@ -21,7 +21,7 @@ COPY backend /app/backend
 COPY frontend /app/frontend
 
 # Create persistent data directory
-RUN mkdir -p /app/data
+RUN mkdir -p /app/data && chmod 777 /app/data
 
 # Expose standard port
 EXPOSE 8000

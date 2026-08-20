@@ -2,17 +2,21 @@
  * Carnet Gourmand - Recipe Detail & Dynamic Portions Scaler Component
  */
 
-import { soundPlayer } from './timer.js';
+import { API } from './api.js';
 
 export const RecipeDetailComponent = {
   currentRecipe: null,
   currentServings: 4,
+  isAIRefining: false,
 
-  init({ onStartCooking, onEditRecipe, onDeleteRecipe, onToggleFavorite }) {
+  init({ onStartCooking, onEditRecipe, onDeleteRecipe, onToggleFavorite, onRecipeUpdated, showToast, openAISettingsModal }) {
     this.onStartCooking = onStartCooking;
     this.onEditRecipe = onEditRecipe;
     this.onDeleteRecipe = onDeleteRecipe;
     this.onToggleFavorite = onToggleFavorite;
+    this.onRecipeUpdated = onRecipeUpdated || (() => {});
+    this.showToast = showToast || console.log;
+    this.openAISettingsModal = openAISettingsModal || (() => {});
 
     this.modalOverlay = document.getElementById('detail-modal-overlay');
     this.modalContent = document.getElementById('detail-modal-content');
@@ -30,17 +34,42 @@ export const RecipeDetailComponent = {
     });
   },
 
-  open(recipe) {
+  open(recipe, updateHistory = true) {
     this.currentRecipe = recipe;
     this.currentServings = recipe.base_servings || 4;
     this.render();
     this.modalOverlay.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
+
+    // Update browser URL and title
+    const slug = this.slugify(recipe.title);
+    const targetUrl = `/recettes/${recipe.id}-${slug}`;
+    if (updateHistory && window.location.pathname !== targetUrl) {
+      window.history.pushState({ recipeId: recipe.id }, '', targetUrl);
+    }
+    document.title = `${recipe.title} 🍳 - Carnet Gourmand`;
   },
 
-  close() {
+  close(updateHistory = true) {
     this.modalOverlay.classList.add('hidden');
     document.body.style.overflow = '';
+    this.currentRecipe = null;
+
+    if (updateHistory && window.location.pathname !== '/') {
+      window.history.pushState(null, '', '/');
+    }
+    document.title = 'Carnet Gourmand 🍳 - Vos Recettes Maison';
+  },
+
+  slugify(text) {
+    return (text || '')
+      .toString()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)+/g, '');
   },
 
   render() {
@@ -52,7 +81,6 @@ export const RecipeDetailComponent = {
     const prepTime = r.prep_time_min || 0;
     const cookTime = r.cook_time_min || 0;
     const restTime = r.rest_time_min || 0;
-    const totalTime = prepTime + cookTime + restTime;
 
     const tagsHtml = (r.tags || []).map(t => `<span class="detail-hero-tag">#${t.name}</span>`).join('');
 
@@ -70,21 +98,34 @@ export const RecipeDetailComponent = {
 
       <div class="detail-body">
         
-        <!-- Action Bar: Cook Mode, Edit, Delete, Print -->
+        <!-- Action Bar: Cook Mode, AI Refine, Share, Edit, Print, Delete -->
         <div class="detail-action-bar">
-          <button id="btn-start-cooking-mode" class="btn btn-cooking">
-            <span>👨‍🍳</span>
-            <span>Lancer le Mode Cuisine</span>
-          </button>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <button id="btn-start-cooking-mode" class="btn btn-cooking">
+              <span>👨‍🍳</span>
+              <span>Lancer le Mode Cuisine</span>
+            </button>
 
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <button id="btn-edit-recipe-action" class="btn btn-secondary" title="Modifier la recette">
+            <button type="button" id="btn-ai-refine-action" class="btn btn-ai-sparkle ${this.isAIRefining ? 'loading' : ''}" title="Rediviser, traduire et optimiser les étapes avec l'IA Gemini">
+              <span class="ai-sparkle-icon">✨</span>
+              <span id="btn-ai-text">${this.isAIRefining ? 'Gemini restructure la recette...' : 'Optimiser avec l\'IA'}</span>
+              ${this.isAIRefining ? '<span class="btn-spinner"></span>' : ''}
+            </button>
+          </div>
+
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <button type="button" id="btn-share-recipe-action" class="btn btn-secondary" title="Partager le lien direct de la recette">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+              <span>Partager</span>
+            </button>
+
+            <button type="button" id="btn-edit-recipe-action" class="btn btn-secondary" title="Modifier la recette">
               ✏️ Modifier
             </button>
-            <button id="btn-print-recipe-action" class="btn btn-secondary" title="Imprimer la recette">
+            <button type="button" id="btn-print-recipe-action" class="btn btn-secondary" title="Imprimer la recette">
               🖨️ Imprimer
             </button>
-            <button id="btn-delete-recipe-action" class="btn btn-danger" title="Supprimer la recette">
+            <button type="button" id="btn-delete-recipe-action" class="btn btn-danger" title="Supprimer la recette">
               🗑️ Supprimer
             </button>
           </div>
@@ -220,7 +261,7 @@ export const RecipeDetailComponent = {
             ${step.timer_seconds > 0 ? `
               <div class="step-timer-inline" data-seconds="${step.timer_seconds}">
                 <span>⏱️</span>
-                <span>Minuteur : ${timerMins} min</span>
+                <span>Minuteur : ${timerMins} min (${step.timer_seconds >= 3600 ? `${Math.floor(step.timer_seconds/3600)}h${Math.floor((step.timer_seconds%3600)/60).toString().padStart(2, '0')}` : `${timerMins} min`})</span>
               </div>
             ` : ''}
           </div>
@@ -231,7 +272,6 @@ export const RecipeDetailComponent = {
 
   formatQuantity(val) {
     if (val === 0) return '';
-    // Format smart fractions or round
     if (Math.abs(val - 0.25) < 0.02) return '¼';
     if (Math.abs(val - 0.33) < 0.03) return '⅓';
     if (Math.abs(val - 0.5) < 0.02) return '½';
@@ -242,7 +282,6 @@ export const RecipeDetailComponent = {
     if (val < 10) {
       return (Math.round(val * 10) / 10).toString().replace('.', ',');
     }
-    // Round to whole integer for large values (like grams)
     return Math.round(val).toString();
   },
 
@@ -279,8 +318,26 @@ export const RecipeDetailComponent = {
     const btnCook = document.getElementById('btn-start-cooking-mode');
     if (btnCook) {
       btnCook.addEventListener('click', () => {
+        const recipeToCook = this.currentRecipe;
+        const servingsToCook = this.currentServings;
         this.close();
-        this.onStartCooking(this.currentRecipe, this.currentServings);
+        this.onStartCooking(recipeToCook, servingsToCook);
+      });
+    }
+
+    // AI Refine Action
+    const btnAIRefine = document.getElementById('btn-ai-refine-action');
+    if (btnAIRefine) {
+      btnAIRefine.addEventListener('click', () => {
+        this.handleAIRefine();
+      });
+    }
+
+    // Share Action
+    const btnShare = document.getElementById('btn-share-recipe-action');
+    if (btnShare) {
+      btnShare.addEventListener('click', () => {
+        this.handleShare();
       });
     }
 
@@ -288,8 +345,9 @@ export const RecipeDetailComponent = {
     const btnEdit = document.getElementById('btn-edit-recipe-action');
     if (btnEdit) {
       btnEdit.addEventListener('click', () => {
+        const recipeToEdit = this.currentRecipe;
         this.close();
-        this.onEditRecipe(this.currentRecipe);
+        this.onEditRecipe(recipeToEdit);
       });
     }
 
@@ -298,8 +356,9 @@ export const RecipeDetailComponent = {
     if (btnDelete) {
       btnDelete.addEventListener('click', () => {
         if (confirm(`Êtes-vous sûr de vouloir supprimer définitivement la recette "${this.currentRecipe.title}" ?`)) {
+          const idToDelete = this.currentRecipe.id;
           this.close();
-          this.onDeleteRecipe(this.currentRecipe.id);
+          this.onDeleteRecipe(idToDelete);
         }
       });
     }
@@ -310,6 +369,84 @@ export const RecipeDetailComponent = {
       btnPrint.addEventListener('click', () => {
         window.print();
       });
+    }
+  },
+
+  async handleAIRefine() {
+    console.log('🤖 [Carnet Gourmand] Lancement de l\'optimisation IA pour la recette:', this.currentRecipe);
+    if (this.isAIRefining || !this.currentRecipe) return;
+
+    const key = API.getStoredApiKey();
+    const status = await API.getAIStatus(key);
+    console.log('🤖 [Carnet Gourmand] Statut IA serveur/clé:', status);
+
+    if (!status.configured && !key) {
+      this.showToast('Veuillez renseigner votre clé API Gemini pour activer l\'IA.', 'info');
+      this.openAISettingsModal({
+        onSaved: () => {
+          this.handleAIRefine();
+        }
+      });
+      return;
+    }
+
+    this.isAIRefining = true;
+    this.render();
+
+    try {
+      console.log('🤖 [Carnet Gourmand] Appel API /api/recipes/' + this.currentRecipe.id + '/ai-refine ...');
+      const updated = await API.refineRecipeWithAI(this.currentRecipe.id, key);
+      console.log('🤖 [Carnet Gourmand] Réponse IA reçue:', updated);
+      this.currentRecipe = updated;
+      this.showToast('✨ Recette restructurée et traduite avec succès par Gemini !', 'success');
+      this.onRecipeUpdated(updated);
+    } catch (err) {
+      console.error('❌ [Carnet Gourmand] Erreur optimisation IA:', err);
+      this.showToast(err.message || 'Échec de l\'optimisation IA', 'error');
+      if (err.message && (err.message.includes('clé API') || err.message.includes('401') || err.message.includes('403'))) {
+        this.openAISettingsModal({
+          onSaved: () => {
+            this.handleAIRefine();
+          }
+        });
+      }
+    } finally {
+      this.isAIRefining = false;
+      this.render();
+    }
+  },
+
+  async handleShare() {
+    if (!this.currentRecipe) return;
+
+    const slug = this.slugify(this.currentRecipe.title);
+    const shareUrl = `${window.location.origin}/recettes/${this.currentRecipe.id}-${slug}`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${this.currentRecipe.title} - Carnet Gourmand`,
+          text: `Découvrez la recette "${this.currentRecipe.title}" sur Carnet Gourmand :`,
+          url: shareUrl,
+        });
+        this.showToast('Recette partagée avec succès !', 'success');
+        return;
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          // Fallback to clipboard
+        } else {
+          return;
+        }
+      }
+    }
+
+    // Fallback: Copy to clipboard
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      this.showToast('🔗 Lien de la recette copié dans le presse-papier !', 'success');
+    } catch {
+      // Fallback prompt
+      window.prompt('Copiez le lien direct vers cette recette :', shareUrl);
     }
   },
 

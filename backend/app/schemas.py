@@ -143,3 +143,31 @@ class CategoryCount(BaseModel):
 class TagCount(BaseModel):
     tag: str
     count: int
+
+
+class AIRefineRequest(BaseModel):
+    api_key: Optional[str] = Field(default=None, description="Clé API Gemini ou Token GCP optionnel si non défini sur le serveur")
+    custom_instructions: Optional[str] = Field(default=None, description="Consignes additionnelles pour l'IA (ex: 'accentuer le piquant', 'version végétarienne')")
+
+
+class AIRefineDraftRequest(BaseModel):
+    title: str = Field(..., description="Titre brut ou actuel")
+    description: Optional[str] = Field(default="", description="Description")
+    category: Optional[str] = Field(default="Plat")
+    prep_time_min: Optional[int] = Field(default=15)
+    cook_time_min: Optional[int] = Field(default=0)
+    rest_time_min: Optional[int] = Field(default=0)
+    base_servings: Optional[int] = Field(default=4)
+    difficulty: Optional[str] = Field(default="Moyen")
+    cost: Optional[str] = Field(default="Moyen")
+    notes: Optional[str] = Field(default=None)
+    tags: Optional[List[str]] = Field(default_factory=list)
+    ingredients: List[IngredientCreate] = Field(default_factory=list)
+    steps: List[StepCreate] = Field(default_factory=list)
+    api_key: Optional[str] = Field(default=None, description="Clé API Gemini optionnelle")
+    custom_instructions: Optional[str] = Field(default=None)
+
+
+class AIStatusResponse(BaseModel):
+    configured: bool = Field(..., description="Indique si une clé Gemini/GCP est configurée sur le serveur")
+    model: str = Field(default="gemini-3.6-flash", description="Modèle Gemini utilisé")

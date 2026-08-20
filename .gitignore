@@ -38,6 +38,15 @@ backend/data/*.db
 *.db
 *.sqlite3
 
+# Environment & Secrets
+.env
+.env.*
+*.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
 # OS / IDE
 .DS_Store
 .vscode/

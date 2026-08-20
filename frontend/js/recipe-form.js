@@ -7,10 +7,12 @@ import { API } from './api.js';
 export const RecipeFormComponent = {
   isEditMode: false,
   editingId: null,
+  isAIRefining: false,
 
-  init({ onSaveSuccess, showToast }) {
+  init({ onSaveSuccess, showToast, openAISettingsModal }) {
     this.onSaveSuccess = onSaveSuccess;
-    this.showToast = showToast;
+    this.showToast = showToast || console.log;
+    this.openAISettingsModal = openAISettingsModal || (() => {});
 
     this.modalOverlay = document.getElementById('form-modal-overlay');
     this.form = document.getElementById('recipe-form');
@@ -20,6 +22,7 @@ export const RecipeFormComponent = {
     this.addStepBtn = document.getElementById('btn-add-step');
     this.doImportBtn = document.getElementById('btn-do-import');
     this.urlInput = document.getElementById('import-url-input');
+    this.aiRefineFormBtn = document.getElementById('btn-ai-refine-form');
 
     this.bindEvents();
   },
@@ -44,6 +47,12 @@ export const RecipeFormComponent = {
       this.handleUrlImport();
     });
 
+    if (this.aiRefineFormBtn) {
+      this.aiRefineFormBtn.addEventListener('click', () => {
+        this.handleAIRefineDraft();
+      });
+    }
+
     this.urlInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -57,7 +66,7 @@ export const RecipeFormComponent = {
     });
   },
 
-  openCreate() {
+  openCreate(updateHistory = true) {
     this.isEditMode = false;
     this.editingId = null;
 
@@ -71,16 +80,21 @@ export const RecipeFormComponent = {
     ingList.innerHTML = '';
     stepList.innerHTML = '';
 
-    // Add 3 blank ingredients and 2 blank steps
+    // Add initial blank rows
     this.appendIngredientRow({ quantity: '', unit: 'g', name: '', notes: '' });
     this.appendIngredientRow({ quantity: '', unit: '', name: '', notes: '' });
     this.appendStepRow({ instruction: '', timerMinutes: '' });
 
     this.modalOverlay.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
+
+    if (updateHistory && window.location.pathname !== '/nouveau') {
+      window.history.pushState({ modal: 'create' }, '', '/nouveau');
+    }
+    document.title = 'Nouvelle Recette 🍳 - Carnet Gourmand';
   },
 
-  openEdit(recipe) {
+  openEdit(recipe, updateHistory = true) {
     this.isEditMode = true;
     this.editingId = recipe.id;
 
@@ -99,7 +113,7 @@ export const RecipeFormComponent = {
     document.getElementById('form-cost').value = recipe.cost || 'Moyen';
     document.getElementById('form-image-url').value = recipe.image_url || '';
     document.getElementById('form-notes').value = recipe.notes || '';
-    document.getElementById('form-tags').value = (recipe.tags || []).map(t => t.name).join(', ');
+    document.getElementById('form-tags').value = (recipe.tags || []).map(t => t.name || t).join(', ');
 
     // Ingredients
     const ingList = document.getElementById('form-ingredients-list');
@@ -124,11 +138,21 @@ export const RecipeFormComponent = {
 
     this.modalOverlay.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
+
+    if (updateHistory) {
+      window.history.pushState({ modal: 'edit', recipeId: recipe.id }, '', `/recettes/${recipe.id}/modifier`);
+    }
+    document.title = `Modifier : ${recipe.title} 🍳 - Carnet Gourmand`;
   },
 
-  close() {
+  close(updateHistory = true) {
     this.modalOverlay.classList.add('hidden');
     document.body.style.overflow = '';
+
+    if (updateHistory && (window.location.pathname === '/nouveau' || window.location.pathname.includes('/modifier'))) {
+      window.history.pushState(null, '', '/');
+    }
+    document.title = 'Carnet Gourmand 🍳 - Vos Recettes Maison';
   },
 
   appendIngredientRow(data = {}) {
@@ -178,6 +202,143 @@ export const RecipeFormComponent = {
       const numDiv = row.querySelector('div');
       if (numDiv) numDiv.textContent = `${idx + 1}.`;
     });
+  },
+
+  getFormDataPayload() {
+    const title = document.getElementById('form-title').value.trim();
+
+    // Collect Ingredients
+    const ingRows = document.querySelectorAll('.ingredient-form-row');
+    const ingredients = [];
+    ingRows.forEach((row, idx) => {
+      const name = row.querySelector('.ing-name').value.trim();
+      const rawQty = row.querySelector('.ing-qty').value;
+      const unit = row.querySelector('.ing-unit').value.trim();
+      const notes = row.querySelector('.ing-notes').value.trim();
+
+      if (name) {
+        ingredients.push({
+          name,
+          quantity: rawQty ? parseFloat(rawQty) : null,
+          unit: unit || null,
+          notes: notes || null,
+          position: idx
+        });
+      }
+    });
+
+    // Collect Steps
+    const stepRows = document.querySelectorAll('.step-form-row');
+    const steps = [];
+    stepRows.forEach((row, idx) => {
+      const instruction = row.querySelector('.step-instruction').value.trim();
+      const rawTimer = row.querySelector('.step-timer').value;
+
+      if (instruction) {
+        steps.push({
+          step_number: idx + 1,
+          instruction,
+          timer_seconds: rawTimer ? parseInt(rawTimer, 10) * 60 : 0
+        });
+      }
+    });
+
+    // Tags
+    const rawTags = document.getElementById('form-tags').value;
+    const tags = rawTags.split(',').map(t => t.trim()).filter(t => t.length > 0);
+
+    return {
+      title: title || 'Brouillon de recette',
+      category: document.getElementById('form-category').value,
+      description: document.getElementById('form-description').value.trim(),
+      prep_time_min: parseInt(document.getElementById('form-prep-time').value, 10) || 0,
+      cook_time_min: parseInt(document.getElementById('form-cook-time').value, 10) || 0,
+      rest_time_min: parseInt(document.getElementById('form-rest-time').value, 10) || 0,
+      base_servings: parseInt(document.getElementById('form-servings').value, 10) || 4,
+      difficulty: document.getElementById('form-difficulty').value,
+      cost: document.getElementById('form-cost').value,
+      image_url: document.getElementById('form-image-url').value.trim() || null,
+      notes: document.getElementById('form-notes').value.trim() || null,
+      tags,
+      ingredients,
+      steps
+    };
+  },
+
+  async handleAIRefineDraft() {
+    if (this.isAIRefining) return;
+
+    const key = API.getStoredApiKey();
+    const status = await API.getAIStatus(key);
+
+    if (!status.configured && !key) {
+      this.openAISettingsModal({
+        onSaved: () => {
+          this.handleAIRefineDraft();
+        }
+      });
+      return;
+    }
+
+    const payload = this.getFormDataPayload();
+    if (!payload.title && payload.steps.length === 0 && payload.ingredients.length === 0) {
+      this.showToast('Veuillez au moins saisir un titre, des ingrédients ou une étape pour que l\'IA puisse travailler.', 'error');
+      return;
+    }
+
+    const btn = this.aiRefineFormBtn;
+    const originalText = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span>✨</span><span>Gemini analyse et découpe...</span><span class="btn-spinner"></span>`;
+    this.isAIRefining = true;
+
+    try {
+      const refined = await API.refineDraftWithAI(payload, key);
+      
+      // Update form fields
+      document.getElementById('form-title').value = refined.title || payload.title;
+      document.getElementById('form-category').value = refined.category || 'Plat';
+      document.getElementById('form-description').value = refined.description || '';
+      document.getElementById('form-prep-time').value = refined.prep_time_min || 15;
+      document.getElementById('form-cook-time').value = refined.cook_time_min || 0;
+      document.getElementById('form-rest-time').value = refined.rest_time_min || 0;
+      document.getElementById('form-servings').value = refined.base_servings || 4;
+      document.getElementById('form-difficulty').value = refined.difficulty || 'Moyen';
+      document.getElementById('form-cost').value = refined.cost || 'Moyen';
+      document.getElementById('form-notes').value = refined.notes || '';
+      if (refined.tags && refined.tags.length > 0) {
+        document.getElementById('form-tags').value = refined.tags.join(', ');
+      }
+
+      // Populate ingredients
+      const ingList = document.getElementById('form-ingredients-list');
+      ingList.innerHTML = '';
+      if (refined.ingredients && refined.ingredients.length > 0) {
+        refined.ingredients.forEach(i => this.appendIngredientRow(i));
+      } else {
+        this.appendIngredientRow();
+      }
+
+      // Populate steps
+      const stepList = document.getElementById('form-steps-list');
+      stepList.innerHTML = '';
+      if (refined.steps && refined.steps.length > 0) {
+        refined.steps.forEach(s => this.appendStepRow({
+          instruction: s.instruction,
+          timerMinutes: s.timer_seconds ? Math.round(s.timer_seconds / 60) : ''
+        }));
+      } else {
+        this.appendStepRow();
+      }
+
+      this.showToast('✨ Recette restructurée et traduite avec succès par Gemini !', 'success');
+    } catch (e) {
+      this.showToast(e.message || "Échec de l'optimisation IA", 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = originalText;
+      this.isAIRefining = false;
+    }
   },
 
   async handleUrlImport() {
@@ -230,7 +391,7 @@ export const RecipeFormComponent = {
         this.appendStepRow();
       }
 
-      this.showToast('Recette importée avec succès ! Vous pouvez la vérifier et l’enregistrer.', 'success');
+      this.showToast('Recette importée ! Vous pouvez cliquer sur "✨ Optimiser avec l\'IA" pour la découper ou la traduire.', 'success');
       this.urlInput.value = '';
     } catch (e) {
       this.showToast(e.message || "Échec de l'importation de l'URL", 'error');
@@ -242,68 +403,11 @@ export const RecipeFormComponent = {
   },
 
   async handleSubmit() {
-    const title = document.getElementById('form-title').value.trim();
-    if (!title) {
+    const payload = this.getFormDataPayload();
+    if (!payload.title || payload.title === 'Brouillon de recette') {
       this.showToast('Le titre de la recette est obligatoire', 'error');
       return;
     }
-
-    // Collect Ingredients
-    const ingRows = document.querySelectorAll('.ingredient-form-row');
-    const ingredients = [];
-    ingRows.forEach((row, idx) => {
-      const name = row.querySelector('.ing-name').value.trim();
-      const rawQty = row.querySelector('.ing-qty').value;
-      const unit = row.querySelector('.ing-unit').value.trim();
-      const notes = row.querySelector('.ing-notes').value.trim();
-
-      if (name) {
-        ingredients.push({
-          name,
-          quantity: rawQty ? parseFloat(rawQty) : null,
-          unit: unit || null,
-          notes: notes || null,
-          position: idx
-        });
-      }
-    });
-
-    // Collect Steps
-    const stepRows = document.querySelectorAll('.step-form-row');
-    const steps = [];
-    stepRows.forEach((row, idx) => {
-      const instruction = row.querySelector('.step-instruction').value.trim();
-      const rawTimer = row.querySelector('.step-timer').value;
-
-      if (instruction) {
-        steps.push({
-          step_number: idx + 1,
-          instruction,
-          timer_seconds: rawTimer ? parseInt(rawTimer, 10) * 60 : 0
-        });
-      }
-    });
-
-    // Tags
-    const rawTags = document.getElementById('form-tags').value;
-    const tags = rawTags.split(',').map(t => t.trim()).filter(t => t.length > 0);
-
-    const payload = {
-      title,
-      category: document.getElementById('form-category').value,
-      description: document.getElementById('form-description').value.trim(),
-      prep_time_min: parseInt(document.getElementById('form-prep-time').value, 10) || 0,
-      cook_time_min: parseInt(document.getElementById('form-cook-time').value, 10) || 0,
-      rest_time_min: parseInt(document.getElementById('form-rest-time').value, 10) || 0,
-      base_servings: parseInt(document.getElementById('form-servings').value, 10) || 4,
-      difficulty: document.getElementById('form-difficulty').value,
-      cost: document.getElementById('form-cost').value,
-      image_url: document.getElementById('form-image-url').value.trim() || null,
-      notes: document.getElementById('form-notes').value.trim() || null,
-      tags,
-      ingredients,
-      steps
-    };
 
     const saveBtn = document.getElementById('btn-save-recipe');
     saveBtn.disabled = true;

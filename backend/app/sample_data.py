@@ -300,6 +300,85 @@ SAMPLE_RECIPES = [
                 "timer_seconds": 0
             }
         ]
+    },
+    {
+        "title": "Tacos de Carnitas Zéro Gaspillage & Salsa Verde",
+        "description": "De succulentes carnitas de porc croustillantes et fondantes, cuites lentement et confites aux aromates. Le jus de cuisson réduit sert de base riche pour une Salsa Verde maison acidulée et zéro gaspillage.",
+        "category": "Plat",
+        "prep_time_min": 25,
+        "cook_time_min": 230,
+        "rest_time_min": 10,
+        "base_servings": 6,
+        "difficulty": "Moyen",
+        "cost": "Moyen",
+        "image_url": "https://www.seriouseats.com/thmb/aGULhJSUgBhRRWtLVUOCqke-Qv4=/1500x0/filters:no_upscale():max_bytes(150000):strip_icc()/20220209-no-waste-tacos-de-carnitas-with-salsa-verde-Step5-d07968efc240474a88f0873339177893.jpg",
+        "source_url": None,
+        "notes": "Le secret réside dans la réutilisation totale du jus de cuisson du porc pour pocher les tomatillos et mixer la salsa verde : explosion de saveurs garantie sans aucun gaspillage !",
+        "is_favorite": True,
+        "tags": ["Mexicain", "Tacos", "Porc", "Zéro Gaspillage", "Mijoté", "Convivial"],
+        "ingredients": [
+            {"quantity": 1.35, "unit": "kg", "name": "Épaule de porc sans os", "notes": "coupée en gros cubes de 5 cm", "position": 0},
+            {"quantity": 2, "unit": "pièces", "name": "Oignons moyens", "notes": "1 émincé pour le service, 1 en quartiers", "position": 1},
+            {"quantity": 6, "unit": "gousses", "name": "Ail frais", "notes": "pelées et coupées en deux", "position": 2},
+            {"quantity": 1, "unit": "pièce", "name": "Orange non traitée", "notes": "coupée en 4 et pressée", "position": 3},
+            {"quantity": 2, "unit": "pièces", "name": "Feuilles de laurier", "notes": "séchées", "position": 4},
+            {"quantity": 1, "unit": "pièce", "name": "Bâton de cannelle", "notes": "cassé en morceaux", "position": 5},
+            {"quantity": 60, "unit": "ml", "name": "Huile végétale neutre", "notes": None, "position": 6},
+            {"quantity": 1, "unit": "c. à soupe", "name": "Gros sel de mer", "notes": "plus pour l'assaisonnement", "position": 7},
+            {"quantity": 700, "unit": "g", "name": "Tomatillos frais", "notes": "pelés et coupés en deux (environ 6 pièces)", "position": 8},
+            {"quantity": 2, "unit": "pièces", "name": "Piments Jalapeños", "notes": "équeutés et coupés en deux", "position": 9},
+            {"quantity": 0.5, "unit": "bouquet", "name": "Coriandre fraîche", "notes": "finement ciselée", "position": 10},
+            {"quantity": 24, "unit": "pièces", "name": "Petites tortillas de maïs", "notes": "fraîches", "position": 11},
+            {"quantity": 150, "unit": "g", "name": "Queso fresco ou Feta", "notes": "émietté", "position": 12},
+            {"quantity": 3, "unit": "pièces", "name": "Limes (citrons verts)", "notes": "coupées en quartiers", "position": 13}
+        ],
+        "steps": [
+            {
+                "step_number": 1,
+                "instruction": "Préchauffez le four à 135°C (275°F) avec la grille au milieu. Coupez un oignon en petits dés fins et mélangez-le dans un bol avec la coriandre fraîche ciselée. Réservez au frais pour le dressage final.",
+                "timer_seconds": 0
+            },
+            {
+                "step_number": 2,
+                "instruction": "Assaisonnez les cubes de porc avec 1 cuillère à soupe de sel. Disposez-les serrés dans un plat allant au four (23x33 cm). Pressez les 4 quartiers d'orange sur la viande puis glissez les écorces entre les morceaux. Ajoutez 2 quartiers d'oignon, 4 demi-gousses d'ail, les feuilles de laurier et le bâton de cannelle.",
+                "timer_seconds": 0
+            },
+            {
+                "step_number": 3,
+                "instruction": "Arrosez la surface de porc avec l'huile végétale. Couvrez très hermétiquement le plat d'une double feuille de papier d'aluminium. Enfournez et laissez confire doucement jusqu'à ce que la viande soit ultra tendre et se défasse à la fourchette, environ 3h30.",
+                "timer_seconds": 12600
+            },
+            {
+                "step_number": 4,
+                "instruction": "Placez une passoire fine sur un grand récipient. Retirez et jetez les écorces d'orange, le laurier et la cannelle. Transférez le porc et son jus dans la passoire et laissez égoutter 10 minutes. Remettez le porc dans son plat et versez le jus de cuisson dans une casserole moyenne.",
+                "timer_seconds": 600
+            },
+            {
+                "step_number": 5,
+                "instruction": "Dans la casserole contenant le jus de porc dégraissé, ajoutez les tomatillos coupés en deux, les 2 derniers quartiers d'oignon, 2 demi-gousses d'ail et les jalapeños. Complétez avec de l'eau pour couvrir à mi-hauteur. Portez à ébullition puis laissez mijoter 10 minutes jusqu'à tendreté des légumes.",
+                "timer_seconds": 600
+            },
+            {
+                "step_number": 6,
+                "instruction": "Mixez la salsa au mixeur plongeant jusqu'à consistance lisse et nappante. Salez au goût et réservez au frais. Effilochez le porc en gros morceaux à l'aide de deux fourchettes en incorporant une cuillère de son gras réservé pour préserver tout le moelleux.",
+                "timer_seconds": 0
+            },
+            {
+                "step_number": 7,
+                "instruction": "Allumez le gril du four (broiler) à puissance maximale. Enfournez le porc effiloché pendant 6 minutes jusqu'à ce que les pointes soient bien dorées et croustillantes. Mélangez pour exposer de nouveaux morceaux et repassez sous le gril 6 minutes supplémentaires.",
+                "timer_seconds": 720
+            },
+            {
+                "step_number": 8,
+                "instruction": "Faites chauffer une poêle en fonte à feu vif. Trempez rapidement chaque tortilla de maïs dans un bol d'eau, puis déposez-la dans la poêle chaude 30 secondes par face jusqu'à ce qu'elle soit souple et légèrement tachetée. Réservez au chaud dans un torchon propre.",
+                "timer_seconds": 30
+            },
+            {
+                "step_number": 9,
+                "instruction": "Pour servir, superposez deux tortillas de maïs chaudes. Déposez une généreuse portion de carnitas croustillantes au centre, nappez de salsa verde maison, parsemez du mélange oignon-coriandre et de fromage émietté. Dégustez aussitôt avec un quartier de lime !",
+                "timer_seconds": 0
+            }
+        ]
     }
 ]
 

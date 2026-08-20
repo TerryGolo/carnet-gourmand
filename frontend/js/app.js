@@ -1,5 +1,5 @@
 /**
- * Carnet Gourmand - Main Application Bootstrap & Controller
+ * Carnet Gourmand - Main Application Bootstrap, Router & AI Controller
  */
 
 import { API } from './api.js';
@@ -30,6 +30,176 @@ function showToast(message, type = 'success') {
   }, 3500);
 }
 
+// AI Settings Modal Manager
+const AISettingsModal = {
+  overlay: null,
+  input: null,
+  saveBtn: null,
+  statusBadge: null,
+  closeBtn: null,
+  onSavedCallback: null,
+
+  init() {
+    this.overlay = document.getElementById('ai-settings-modal-overlay');
+    this.input = document.getElementById('ai-key-input');
+    this.saveBtn = document.getElementById('btn-save-ai-key');
+    this.statusBadge = document.getElementById('ai-status-badge');
+    this.closeBtn = document.getElementById('btn-close-ai-settings');
+    const headerBtn = document.getElementById('btn-header-ai-settings');
+
+    if (this.closeBtn) {
+      this.closeBtn.addEventListener('click', () => this.close());
+    }
+
+    if (this.overlay) {
+      this.overlay.addEventListener('click', (e) => {
+        if (e.target === this.overlay) this.close();
+      });
+    }
+
+    if (this.saveBtn) {
+      this.saveBtn.addEventListener('click', () => this.saveKey());
+    }
+
+    if (headerBtn) {
+      headerBtn.addEventListener('click', () => this.open());
+    }
+
+    this.updateStatusBadge();
+  },
+
+  async updateStatusBadge() {
+    const key = API.getStoredApiKey();
+    const status = await API.getAIStatus(key);
+    const headerIndicator = document.getElementById('header-ai-indicator');
+    const serverKeyInfo = document.getElementById('ai-server-key-info');
+
+    if (this.statusBadge) {
+      if (status.configured || key) {
+        this.statusBadge.innerHTML = `<span class="status-dot active"></span><span>Actif (${status.model})</span>`;
+        this.statusBadge.className = 'ai-status-tag status-active';
+      } else {
+        this.statusBadge.innerHTML = `<span class="status-dot inactive"></span><span>Non configuré</span>`;
+        this.statusBadge.className = 'ai-status-tag status-inactive';
+      }
+    }
+
+    if (serverKeyInfo) {
+      if (status.configured && !key) {
+        serverKeyInfo.innerHTML = `<span style="display:inline-flex; align-items:center; gap:6px; color:#15803D; background:#DCFCE7; padding:6px 12px; border-radius:6px; font-size:0.8125rem; font-weight:600;">✅ Clé active détectée depuis le fichier .env du serveur. Tout est prêt !</span>`;
+      } else if (key) {
+        serverKeyInfo.innerHTML = `<span style="display:inline-flex; align-items:center; gap:6px; color:#15803D; background:#DCFCE7; padding:6px 12px; border-radius:6px; font-size:0.8125rem; font-weight:600;">✅ Clé personnalisée enregistrée dans ce navigateur.</span>`;
+      } else {
+        serverKeyInfo.innerHTML = ``;
+      }
+    }
+
+    if (headerIndicator) {
+      headerIndicator.classList.toggle('active', Boolean(status.configured || key));
+    }
+  },
+
+  open(options = {}) {
+    if (!this.overlay) this.init();
+    this.onSavedCallback = options.onSaved || null;
+    if (this.input) {
+      this.input.value = API.getStoredApiKey();
+      setTimeout(() => {
+        if (this.input) this.input.focus();
+      }, 100);
+    }
+    if (this.overlay) {
+      this.overlay.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+    this.updateStatusBadge();
+  },
+
+  close() {
+    if (this.overlay) {
+      this.overlay.classList.add('hidden');
+      if (!document.getElementById('detail-modal-overlay') || document.getElementById('detail-modal-overlay').classList.contains('hidden')) {
+        document.body.style.overflow = '';
+      }
+    }
+  },
+
+  async saveKey() {
+    const val = this.input ? this.input.value.trim() : '';
+    API.setStoredApiKey(val);
+    await this.updateStatusBadge();
+    showToast(val ? 'Clé Gemini enregistrée avec succès !' : 'Clé Gemini réinitialisée', 'success');
+    this.close();
+
+    if (this.onSavedCallback) {
+      this.onSavedCallback(val);
+      this.onSavedCallback = null;
+    }
+  }
+};
+
+// Application Router & Deep Linking
+const Router = {
+  async handleRoute(path = window.location.pathname) {
+    // 1. Check Recipe Detail Route: /recettes/:id or /recettes/:id-:slug or /recipe/:id
+    const recipeMatch = path.match(/^\/(?:recettes|recipes)\/(\d+)(?:-[\w-]+)?$/);
+    if (recipeMatch) {
+      const recipeId = parseInt(recipeMatch[1], 10);
+      if (!RecipeDetailComponent.currentRecipe || RecipeDetailComponent.currentRecipe.id !== recipeId) {
+        try {
+          const recipe = await API.getRecipeById(recipeId);
+          RecipeDetailComponent.open(recipe, false);
+        } catch {
+          showToast('Recette introuvable ou supprimée', 'error');
+          RecipeDetailComponent.close(true);
+        }
+      }
+      return;
+    }
+
+    // 2. Check Recipe Edit Route: /recettes/:id/modifier
+    const editMatch = path.match(/^\/(?:recettes|recipes)\/(\d+)\/modifier$/);
+    if (editMatch) {
+      const recipeId = parseInt(editMatch[1], 10);
+      try {
+        const recipe = await API.getRecipeById(recipeId);
+        RecipeFormComponent.openEdit(recipe, false);
+      } catch {
+        showToast('Recette introuvable', 'error');
+        RecipeFormComponent.close(true);
+      }
+      return;
+    }
+
+    // 3. Check Create Route: /nouveau
+    if (path === '/nouveau' || path === '/new') {
+      RecipeFormComponent.openCreate(false);
+      return;
+    }
+
+    // 4. Default Home Route: /
+    if (path === '/' || path === '') {
+      if (RecipeDetailComponent.currentRecipe) {
+        RecipeDetailComponent.close(false);
+      }
+      if (RecipeFormComponent.modalOverlay && !RecipeFormComponent.modalOverlay.classList.contains('hidden')) {
+        RecipeFormComponent.close(false);
+      }
+      document.title = 'Carnet Gourmand 🍳 - Vos Recettes Maison';
+    }
+  },
+
+  init() {
+    // Listen to browser Back / Forward events
+    window.addEventListener('popstate', (e) => {
+      this.handleRoute(window.location.pathname);
+    });
+
+    // Initial routing on page load
+    this.handleRoute(window.location.pathname);
+  }
+};
+
 function initApp() {
   // 1. Initialize Components
   RecipeDetailComponent.init({
@@ -55,7 +225,12 @@ function initApp() {
       } catch (err) {
         showToast(err.message, 'error');
       }
-    }
+    },
+    onRecipeUpdated: (updatedRecipe) => {
+      RecipesComponent.loadData();
+    },
+    showToast,
+    openAISettingsModal: (opts) => AISettingsModal.open(opts)
   });
 
   RecipeFormComponent.init({
@@ -67,7 +242,8 @@ function initApp() {
         });
       }
     },
-    showToast
+    showToast,
+    openAISettingsModal: (opts) => AISettingsModal.open(opts)
   });
 
   CookingModeComponent.init({
@@ -78,7 +254,7 @@ function initApp() {
     onSelectRecipe: async (id) => {
       try {
         const recipe = await API.getRecipeById(id);
-        RecipeDetailComponent.open(recipe);
+        RecipeDetailComponent.open(recipe, true);
       } catch (err) {
         showToast('Impossible de charger les détails de la recette', 'error');
       }
@@ -93,18 +269,20 @@ function initApp() {
     }
   });
 
+  AISettingsModal.init();
+
   // 2. Global Header Event Listeners
   const btnCreate = document.getElementById('btn-open-create');
   if (btnCreate) {
     btnCreate.addEventListener('click', () => {
-      RecipeFormComponent.openCreate();
+      RecipeFormComponent.openCreate(true);
     });
   }
 
   const btnImport = document.getElementById('btn-open-import');
   if (btnImport) {
     btnImport.addEventListener('click', () => {
-      RecipeFormComponent.openCreate();
+      RecipeFormComponent.openCreate(true);
       setTimeout(() => {
         const input = document.getElementById('import-url-input');
         if (input) input.focus();
@@ -117,8 +295,14 @@ function initApp() {
     logo.addEventListener('click', (e) => {
       e.preventDefault();
       RecipesComponent.resetFilters();
+      if (window.location.pathname !== '/') {
+        window.history.pushState(null, '', '/');
+      }
     });
   }
+
+  // 3. Initialize Router
+  Router.init();
 }
 
 if (document.readyState === 'loading') {
