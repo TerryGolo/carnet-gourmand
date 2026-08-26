@@ -67,6 +67,7 @@ class Ingredient(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     recipe_id = Column(Integer, ForeignKey("recipes.id", ondelete="CASCADE"), nullable=False)
+    section = Column(String(100), nullable=True, default=None)
     quantity = Column(Float, nullable=True)
     unit = Column(String(50), nullable=True)
     name = Column(String(255), nullable=False)
@@ -81,6 +82,7 @@ class Step(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     recipe_id = Column(Integer, ForeignKey("recipes.id", ondelete="CASCADE"), nullable=False)
+    section = Column(String(100), nullable=True, default=None)
     step_number = Column(Integer, default=1)
     instruction = Column(Text, nullable=False)
     timer_seconds = Column(Integer, default=0)

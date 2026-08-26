@@ -118,7 +118,8 @@ const AISettingsModal = {
   close() {
     if (this.overlay) {
       this.overlay.classList.add('hidden');
-      if (!document.getElementById('detail-modal-overlay') || document.getElementById('detail-modal-overlay').classList.contains('hidden')) {
+      const formOverlay = document.getElementById('form-modal-overlay');
+      if (!formOverlay || formOverlay.classList.contains('hidden')) {
         document.body.style.overflow = '';
       }
     }
@@ -179,9 +180,7 @@ const Router = {
 
     // 4. Default Home Route: /
     if (path === '/' || path === '') {
-      if (RecipeDetailComponent.currentRecipe) {
-        RecipeDetailComponent.close(false);
-      }
+      RecipeDetailComponent.close(false);
       if (RecipeFormComponent.modalOverlay && !RecipeFormComponent.modalOverlay.classList.contains('hidden')) {
         RecipeFormComponent.close(false);
       }
@@ -220,7 +219,11 @@ function initApp() {
     },
     onToggleFavorite: async (id) => {
       try {
-        await API.toggleFavorite(id);
+        const res = await API.toggleFavorite(id);
+        if (RecipeDetailComponent.currentRecipe && RecipeDetailComponent.currentRecipe.id === id) {
+          RecipeDetailComponent.currentRecipe.is_favorite = res.is_favorite;
+          RecipeDetailComponent.updateFavoriteButton();
+        }
         RecipesComponent.fetchRecipes();
       } catch (err) {
         showToast(err.message, 'error');
@@ -261,7 +264,11 @@ function initApp() {
     },
     onToggleFavorite: async (id) => {
       try {
-        await API.toggleFavorite(id);
+        const res = await API.toggleFavorite(id);
+        if (RecipeDetailComponent.currentRecipe && RecipeDetailComponent.currentRecipe.id === id) {
+          RecipeDetailComponent.currentRecipe.is_favorite = res.is_favorite;
+          RecipeDetailComponent.updateFavoriteButton();
+        }
         RecipesComponent.fetchRecipes();
       } catch (err) {
         showToast(err.message, 'error');
@@ -295,8 +302,11 @@ function initApp() {
     logo.addEventListener('click', (e) => {
       e.preventDefault();
       RecipesComponent.resetFilters();
-      if (window.location.pathname !== '/') {
+      if (RecipeDetailComponent.currentRecipe) {
+        RecipeDetailComponent.close(true);
+      } else if (window.location.pathname !== '/') {
         window.history.pushState(null, '', '/');
+        Router.handleRoute('/');
       }
     });
   }

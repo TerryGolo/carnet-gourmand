@@ -53,85 +53,83 @@
   <!-- ==================== MAIN CONTENT ==================== -->
   <main class="app-main">
     
-    <!-- Hero / Search & Filters Bar -->
-    <section class="hero-search-section">
-      <div class="search-box">
-        <div class="search-input-wrapper">
-          <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-          <input type="search" id="search-input" placeholder="Rechercher par titre, ingrédient (ex: champignons, vanille), tag..." autocomplete="off">
-          <button id="btn-clear-search" class="btn-clear-search hidden" title="Effacer la recherche">✕</button>
+    <!-- CATALOG VIEW (SEARCH, FILTERS, RECIPES GRID) -->
+    <div id="catalog-view" class="catalog-view">
+      <!-- Hero / Search & Filters Bar -->
+      <section class="hero-search-section">
+        <div class="search-box">
+          <div class="search-input-wrapper">
+            <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="search" id="search-input" placeholder="Rechercher par titre, ingrédient (ex: champignons, vanille), tag..." autocomplete="off">
+            <button id="btn-clear-search" class="btn-clear-search hidden" title="Effacer la recherche">✕</button>
+          </div>
+
+          <div class="sort-wrapper">
+            <label for="select-sort" class="sort-label">Trier par :</label>
+            <select id="select-sort" class="custom-select">
+              <option value="newest">Plus récentes</option>
+              <option value="oldest">Plus anciennes</option>
+              <option value="title">Nom (A-Z)</option>
+              <option value="prep_time">Préparation rapide</option>
+              <option value="total_time">Temps total</option>
+            </select>
+          </div>
         </div>
 
-        <div class="sort-wrapper">
-          <label for="select-sort" class="sort-label">Trier par :</label>
-          <select id="select-sort" class="custom-select">
-            <option value="newest">Plus récentes</option>
-            <option value="oldest">Plus anciennes</option>
-            <option value="title">Nom (A-Z)</option>
-            <option value="prep_time">Préparation rapide</option>
-            <option value="total_time">Temps total</option>
-          </select>
+        <!-- Categories Filter Chips -->
+        <div class="categories-bar-wrapper">
+          <div class="categories-bar" id="categories-bar">
+            <!-- Populated dynamically: Toutes, Entrée, Plat, Dessert, Apéro... -->
+          </div>
         </div>
-      </div>
 
-      <!-- Categories Filter Chips -->
-      <div class="categories-bar-wrapper">
-        <div class="categories-bar" id="categories-bar">
-          <!-- Populated dynamically: Toutes, Entrée, Plat, Dessert, Apéro... -->
+        <!-- Active Filter Tags & Quick Filters -->
+        <div class="filter-controls">
+          <div class="quick-toggles">
+            <button class="toggle-chip" id="toggle-favorites" data-active="false">
+              <span>⭐ Favoris</span>
+            </button>
+            <button class="toggle-chip" id="toggle-express" data-active="false">
+              <span>⚡ Express (≤ 30 min)</span>
+            </button>
+          </div>
+          <div class="active-tags-container" id="active-tags-container"></div>
         </div>
-      </div>
+      </section>
 
-      <!-- Active Filter Tags & Quick Filters -->
-      <div class="filter-controls">
-        <div class="quick-toggles">
-          <button class="toggle-chip" id="toggle-favorites" data-active="false">
-            <span>⭐ Favoris</span>
-          </button>
-          <button class="toggle-chip" id="toggle-express" data-active="false">
-            <span>⚡ Express (≤ 30 min)</span>
-          </button>
+      <!-- Recipe Catalog Grid -->
+      <section class="recipes-section">
+        <div class="section-header">
+          <h2 class="section-title" id="recipes-count-heading">Toutes les recettes</h2>
         </div>
-        <div class="active-tags-container" id="active-tags-container"></div>
-      </div>
-    </section>
 
-    <!-- Recipe Catalog Grid -->
-    <section class="recipes-section">
-      <div class="section-header">
-        <h2 class="section-title" id="recipes-count-heading">Toutes les recettes</h2>
-      </div>
+        <div class="recipes-grid" id="recipes-grid">
+          <!-- Recipe cards injected dynamically -->
+        </div>
 
-      <div class="recipes-grid" id="recipes-grid">
-        <!-- Recipe cards injected dynamically -->
-      </div>
+        <!-- Empty State -->
+        <div class="empty-state hidden" id="empty-state">
+          <div class="empty-icon">🍲</div>
+          <h3 class="empty-title">Aucune recette trouvée</h3>
+          <p class="empty-desc">Essayez de modifier vos filtres de recherche ou ajoutez une nouvelle recette gourmande.</p>
+          <button class="btn btn-primary" id="btn-empty-reset">Réinitialiser les filtres</button>
+        </div>
 
-      <!-- Empty State -->
-      <div class="empty-state hidden" id="empty-state">
-        <div class="empty-icon">🍲</div>
-        <h3 class="empty-title">Aucune recette trouvée</h3>
-        <p class="empty-desc">Essayez de modifier vos filtres de recherche ou ajoutez une nouvelle recette gourmande.</p>
-        <button class="btn btn-primary" id="btn-empty-reset">Réinitialiser les filtres</button>
-      </div>
+        <!-- Loading skeleton -->
+        <div class="loading-grid hidden" id="loading-grid">
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+        </div>
+      </section>
+    </div>
 
-      <!-- Loading skeleton -->
-      <div class="loading-grid hidden" id="loading-grid">
-        <div class="skeleton-card"></div>
-        <div class="skeleton-card"></div>
-        <div class="skeleton-card"></div>
-      </div>
-    </section>
+    <!-- STANDALONE FULL-PAGE RECIPE DETAIL VIEW -->
+    <div id="recipe-detail-view" class="recipe-detail-view hidden">
+      <!-- Injected dynamically by recipe-detail.js -->
+    </div>
 
   </main>
-
-  <!-- ==================== RECIPE DETAIL MODAL ==================== -->
-  <div class="modal-overlay hidden" id="detail-modal-overlay">
-    <div class="modal-card recipe-detail-modal" id="detail-modal">
-      <button class="modal-close-btn" id="btn-close-detail" title="Fermer (Échap)">✕</button>
-      <div class="detail-modal-content" id="detail-modal-content">
-        <!-- Injected dynamically by recipe-detail.js -->
-      </div>
-    </div>
-  </div>
 
   <!-- ==================== RECIPE CREATE / EDIT / IMPORT MODAL ==================== -->
   <div class="modal-overlay hidden" id="form-modal-overlay">
@@ -247,13 +245,18 @@
         <div class="form-section">
           <div class="form-section-header-flex">
             <h3 class="form-section-title">2. Ingrédients</h3>
-            <button type="button" id="btn-add-ingredient" class="btn btn-sm btn-secondary">
-              + Ajouter un ingrédient
-            </button>
+            <div class="form-section-btns">
+              <button type="button" id="btn-add-ingredient-section" class="btn btn-sm btn-tertiary" title="Ajouter un groupe d'ingrédients (ex: Sauce, Marinade...)">
+                📂 + Section
+              </button>
+              <button type="button" id="btn-add-ingredient" class="btn btn-sm btn-secondary">
+                + Ajouter un ingrédient
+              </button>
+            </div>
           </div>
           
           <div id="form-ingredients-list" class="form-items-list">
-            <!-- Dynamic ingredient rows -->
+            <!-- Dynamic ingredient rows & section dividers -->
           </div>
         </div>
 
@@ -261,13 +264,18 @@
         <div class="form-section">
           <div class="form-section-header-flex">
             <h3 class="form-section-title">3. Étapes de Préparation</h3>
-            <button type="button" id="btn-add-step" class="btn btn-sm btn-secondary">
-              + Ajouter une étape
-            </button>
+            <div class="form-section-btns">
+              <button type="button" id="btn-add-step-section" class="btn btn-sm btn-tertiary" title="Ajouter une section d'étapes (ex: Préparation, Cuisson, Dressage...)">
+                📂 + Section
+              </button>
+              <button type="button" id="btn-add-step" class="btn btn-sm btn-secondary">
+                + Ajouter une étape
+              </button>
+            </div>
           </div>
           
           <div id="form-steps-list" class="form-items-list">
-            <!-- Dynamic step rows -->
+            <!-- Dynamic step rows & section dividers -->
           </div>
         </div>
 
@@ -437,6 +445,6 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- Main Script Module -->
-  <script type="module" src="/js/app.js?v=2.2"></script>
+  <script type="module" src="/js/app.js?v=2.3"></script>
 </body>
 </html>

@@ -11,9 +11,18 @@ if DATA_DIR:
     db_path = data_path / "carnet_gourmand.db"
     DATABASE_URL = f"sqlite:///{db_path}"
 else:
-    DEFAULT_DIR = Path(__file__).resolve().parent.parent / "data"
-    DEFAULT_DIR.mkdir(parents=True, exist_ok=True)
-    DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DEFAULT_DIR / 'carnet_gourmand.db'}")
+    root_data = Path(__file__).resolve().parent.parent.parent / "data"
+    backend_data = Path(__file__).resolve().parent.parent / "data"
+    if (root_data / "carnet_gourmand.db").exists():
+        chosen_dir = root_data
+    elif (backend_data / "carnet_gourmand.db").exists():
+        chosen_dir = backend_data
+    elif root_data.exists():
+        chosen_dir = root_data
+    else:
+        chosen_dir = backend_data
+        chosen_dir.mkdir(parents=True, exist_ok=True)
+    DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{chosen_dir / 'carnet_gourmand.db'}")
 
 engine = create_engine(
     DATABASE_URL,
@@ -34,9 +43,30 @@ def get_db():
 
 
 def init_db():
-    """Creates all database tables if they do not exist"""
+    """Creates all database tables if they do not exist and runs migrations"""
     from . import models  # noqa: F401
+    from sqlalchemy import text, inspect
     Base.metadata.create_all(bind=engine)
+
+    # Lightweight migration for existing SQLite databases
+    with engine.connect() as conn:
+        try:
+            # Check ingredients table
+            result = conn.execute(text("PRAGMA table_info(ingredients)")).fetchall()
+            col_names = [row[1] for row in result]
+            if "section" not in col_names and len(col_names) > 0:
+                conn.execute(text("ALTER TABLE ingredients ADD COLUMN section VARCHAR(100)"))
+                conn.commit()
+
+            # Check steps table
+            result_steps = conn.execute(text("PRAGMA table_info(steps)")).fetchall()
+            col_names_steps = [row[1] for row in result_steps]
+            if "section" not in col_names_steps and len(col_names_steps) > 0:
+                conn.execute(text("ALTER TABLE steps ADD COLUMN section VARCHAR(100)"))
+                conn.commit()
+        except Exception as e:
+            # Table might not exist yet or not SQLite
+            pass
     
     # Ensure permissive file permissions for SQLite data directory & file
     if "sqlite" in DATABASE_URL:

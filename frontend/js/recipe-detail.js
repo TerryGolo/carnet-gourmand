@@ -18,18 +18,18 @@ export const RecipeDetailComponent = {
     this.showToast = showToast || console.log;
     this.openAISettingsModal = openAISettingsModal || (() => {});
 
-    this.modalOverlay = document.getElementById('detail-modal-overlay');
-    this.modalContent = document.getElementById('detail-modal-content');
-    this.closeBtn = document.getElementById('btn-close-detail');
-
-    this.closeBtn.addEventListener('click', () => this.close());
-    this.modalOverlay.addEventListener('click', (e) => {
-      if (e.target === this.modalOverlay) this.close();
-    });
+    this.catalogView = document.getElementById('catalog-view');
+    this.detailView = document.getElementById('recipe-detail-view');
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !this.modalOverlay.classList.contains('hidden')) {
-        this.close();
+      if (e.key === 'Escape' && this.detailView && !this.detailView.classList.contains('hidden') && !this.isAIRefining) {
+        // If no modal form is open, escape returns to catalog
+        const formOverlay = document.getElementById('form-modal-overlay');
+        const aiOverlay = document.getElementById('ai-settings-modal-overlay');
+        if ((!formOverlay || formOverlay.classList.contains('hidden')) &&
+            (!aiOverlay || aiOverlay.classList.contains('hidden'))) {
+          this.close(true);
+        }
       }
     });
   },
@@ -37,9 +37,13 @@ export const RecipeDetailComponent = {
   open(recipe, updateHistory = true) {
     this.currentRecipe = recipe;
     this.currentServings = recipe.base_servings || 4;
+
+    if (this.catalogView) this.catalogView.classList.add('hidden');
+    if (this.detailView) this.detailView.classList.remove('hidden');
+
     this.render();
-    this.modalOverlay.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    document.body.style.overflow = '';
 
     // Update browser URL and title
     const slug = this.slugify(recipe.title);
@@ -51,14 +55,23 @@ export const RecipeDetailComponent = {
   },
 
   close(updateHistory = true) {
-    this.modalOverlay.classList.add('hidden');
-    document.body.style.overflow = '';
+    if (this.detailView) this.detailView.classList.add('hidden');
+    if (this.catalogView) this.catalogView.classList.remove('hidden');
     this.currentRecipe = null;
+    document.body.style.overflow = '';
 
     if (updateHistory && window.location.pathname !== '/') {
       window.history.pushState(null, '', '/');
     }
     document.title = 'Carnet Gourmand 🍳 - Vos Recettes Maison';
+  },
+
+  updateFavoriteButton() {
+    const favBtn = document.getElementById('btn-detail-favorite');
+    if (favBtn && this.currentRecipe) {
+      favBtn.classList.toggle('active', Boolean(this.currentRecipe.is_favorite));
+      favBtn.innerHTML = this.currentRecipe.is_favorite ? '⭐ Dans vos favoris' : '☆ Ajouter aux favoris';
+    }
   },
 
   slugify(text) {
@@ -74,143 +87,179 @@ export const RecipeDetailComponent = {
 
   render() {
     const r = this.currentRecipe;
-    if (!r) return;
+    if (!r || !this.detailView) return;
 
-    const fallbackImg = "https://images.unsplash.com/photo-1495521821757-a1efb6729352?auto=format&fit=crop&w=1000&q=80";
+    const fallbackImg = "https://images.unsplash.com/photo-1495521821757-a1efb6729352?auto=format&fit=crop&w=1400&q=80";
     const imgUrl = r.image_url || fallbackImg;
     const prepTime = r.prep_time_min || 0;
     const cookTime = r.cook_time_min || 0;
     const restTime = r.rest_time_min || 0;
+    const totalTime = prepTime + cookTime + restTime;
 
-    const tagsHtml = (r.tags || []).map(t => `<span class="detail-hero-tag">#${t.name}</span>`).join('');
+    const tagsHtml = (r.tags || []).map(t => `<span class="detail-hero-tag">#${t.name || t}</span>`).join('');
 
-    this.modalContent.innerHTML = `
-      <div class="detail-hero">
-        <img src="${imgUrl}" alt="${r.title}" class="detail-hero-img" onerror="this.src='${fallbackImg}'">
-        <div class="detail-hero-overlay">
-          <h1 class="detail-hero-title">${r.title}</h1>
-          <div class="detail-hero-tags">
-            <span class="detail-hero-tag">${r.category}</span>
-            ${tagsHtml}
-          </div>
-        </div>
-      </div>
+    this.detailView.innerHTML = `
+      <div class="recipe-detail-page">
 
-      <div class="detail-body">
-        
-        <!-- Action Bar: Cook Mode, AI Refine, Share, Edit, Print, Delete -->
-        <div class="detail-action-bar">
-          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-            <button id="btn-start-cooking-mode" class="btn btn-cooking">
-              <span>👨‍🍳</span>
-              <span>Lancer le Mode Cuisine</span>
-            </button>
-
-            <button type="button" id="btn-ai-refine-action" class="btn btn-ai-sparkle ${this.isAIRefining ? 'loading' : ''}" title="Rediviser, traduire et optimiser les étapes avec l'IA Gemini">
-              <span class="ai-sparkle-icon">✨</span>
-              <span id="btn-ai-text">${this.isAIRefining ? 'Gemini restructure la recette...' : 'Optimiser avec l\'IA'}</span>
-              ${this.isAIRefining ? '<span class="btn-spinner"></span>' : ''}
-            </button>
-          </div>
-
-          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-            <button type="button" id="btn-share-recipe-action" class="btn btn-secondary" title="Partager le lien direct de la recette">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
-              <span>Partager</span>
-            </button>
-
-            <button type="button" id="btn-edit-recipe-action" class="btn btn-secondary" title="Modifier la recette">
-              ✏️ Modifier
-            </button>
-            <button type="button" id="btn-print-recipe-action" class="btn btn-secondary" title="Imprimer la recette">
-              🖨️ Imprimer
-            </button>
-            <button type="button" id="btn-delete-recipe-action" class="btn btn-danger" title="Supprimer la recette">
-              🗑️ Supprimer
-            </button>
-          </div>
-        </div>
-
-        <!-- Metadata Grid -->
-        <div class="detail-meta-grid">
-          <div class="meta-box">
-            <div class="meta-box-label">Préparation</div>
-            <div class="meta-box-val">⏱️ ${prepTime} min</div>
-          </div>
-          ${cookTime > 0 ? `
-            <div class="meta-box">
-              <div class="meta-box-label">Cuisson</div>
-              <div class="meta-box-val">🔥 ${cookTime} min</div>
-            </div>
-          ` : ''}
-          ${restTime > 0 ? `
-            <div class="meta-box">
-              <div class="meta-box-label">Repos</div>
-              <div class="meta-box-val">⏳ ${restTime} min</div>
-            </div>
-          ` : ''}
-          <div class="meta-box">
-            <div class="meta-box-label">Difficulté</div>
-            <div class="meta-box-val">📊 ${r.difficulty}</div>
-          </div>
-          <div class="meta-box">
-            <div class="meta-box-label">Budget</div>
-            <div class="meta-box-val">💰 ${r.cost}</div>
-          </div>
-        </div>
-
-        ${r.description ? `
-          <p class="recipe-description-text" style="font-size: 1.05rem; color: var(--text-muted); font-style: italic; line-height: 1.6;">
-            "${r.description}"
-          </p>
-        ` : ''}
-
-        <!-- Dynamic Portions Scaler & Columns -->
-        <div class="detail-content-columns">
+        <!-- Top Breadcrumb Navigation & Return Bar -->
+        <div class="detail-top-nav">
+          <button type="button" id="btn-back-to-catalog" class="btn-back-catalog" title="Retourner à la liste de toutes les recettes (Échap)">
+            <span class="back-arrow">←</span>
+            <span>Toutes les recettes</span>
+          </button>
           
-          <!-- Ingredients Column -->
-          <div class="ingredients-panel">
-            <div class="panel-title">
-              <span>Ingrédients</span>
-              
-              <!-- Portions Adjuster -->
-              <div class="servings-scaler-wrapper" title="Ajuster le nombre de personnes">
-                <button class="scaler-btn" id="btn-scale-down" aria-label="Moins de portions">-</button>
-                <span class="servings-count-display" id="detail-servings-display">
-                  👥 ${this.currentServings} pers.
-                </span>
-                <button class="scaler-btn" id="btn-scale-up" aria-label="Plus de portions">+</button>
-              </div>
+          <div class="detail-breadcrumb">
+            <span class="breadcrumb-item">Accueil</span>
+            <span class="breadcrumb-separator">/</span>
+            <span class="breadcrumb-item breadcrumb-category">${r.category || 'Recette'}</span>
+            <span class="breadcrumb-separator">/</span>
+            <span class="breadcrumb-item breadcrumb-active">${r.title}</span>
+          </div>
+
+          <div class="detail-top-actions">
+            <button type="button" id="btn-detail-favorite" class="btn btn-sm btn-favorite-toggle ${r.is_favorite ? 'active' : ''}" title="Basculer favori">
+              ${r.is_favorite ? '⭐ Dans vos favoris' : '☆ Ajouter aux favoris'}
+            </button>
+          </div>
+        </div>
+
+        <!-- Grand Hero Header Banner -->
+        <div class="detail-hero">
+          <img src="${imgUrl}" alt="${r.title}" class="detail-hero-img" onerror="this.src='${fallbackImg}'">
+          <div class="detail-hero-overlay">
+            <div class="detail-hero-badges">
+              <span class="detail-hero-category-badge">${r.category || 'Plat'}</span>
+              ${tagsHtml}
+            </div>
+            <h1 class="detail-hero-title">${r.title}</h1>
+          </div>
+        </div>
+
+        <!-- Detail Main Body Container -->
+        <div class="detail-body">
+          
+          <!-- Action Bar: Cook Mode, AI Refine, Share, Edit, Print, Delete -->
+          <div class="detail-action-bar">
+            <div class="action-bar-left">
+              <button id="btn-start-cooking-mode" class="btn btn-cooking" title="Démarrer le mode cuisine grand écran pas-à-pas">
+                <span>👨‍🍳</span>
+                <span>Lancer le Mode Cuisine</span>
+              </button>
+
+              <button type="button" id="btn-ai-refine-action" class="btn btn-ai-sparkle ${this.isAIRefining ? 'loading' : ''}" title="Rediviser, traduire et optimiser les étapes avec l'IA Gemini">
+                <span class="ai-sparkle-icon">✨</span>
+                <span id="btn-ai-text">${this.isAIRefining ? 'Gemini restructure la recette...' : 'Optimiser avec l\'IA'}</span>
+                ${this.isAIRefining ? '<span class="btn-spinner"></span>' : ''}
+              </button>
             </div>
 
-            <div class="ingredients-checklist" id="ingredients-checklist">
-              ${this.renderIngredientsList()}
+            <div class="action-bar-right">
+              <button type="button" id="btn-share-recipe-action" class="btn btn-secondary" title="Partager le lien direct de la recette">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+                <span>Partager</span>
+              </button>
+
+              <button type="button" id="btn-edit-recipe-action" class="btn btn-secondary" title="Modifier la recette">
+                ✏️ Modifier
+              </button>
+              <button type="button" id="btn-print-recipe-action" class="btn btn-secondary" title="Imprimer la recette">
+                🖨️ Imprimer
+              </button>
+              <button type="button" id="btn-delete-recipe-action" class="btn btn-danger" title="Supprimer la recette">
+                🗑️ Supprimer
+              </button>
             </div>
           </div>
 
-          <!-- Instructions / Steps Column -->
-          <div class="steps-panel">
-            <div class="panel-title">
-              <span>Préparation (${(r.steps || []).length} étapes)</span>
+          <!-- Metadata Grid -->
+          <div class="detail-meta-grid">
+            <div class="meta-box">
+              <div class="meta-box-label">Préparation</div>
+              <div class="meta-box-val">⏱️ ${prepTime} min</div>
             </div>
-
-            <div class="steps-list" id="steps-list">
-              ${this.renderStepsList()}
-            </div>
-
-            ${r.notes ? `
-              <div class="chef-notes-box">
-                <div class="chef-notes-title">
-                  <span>💡</span>
-                  <span>Secret du Chef</span>
-                </div>
-                <p style="margin: 0; line-height: 1.5;">${r.notes}</p>
+            ${cookTime > 0 ? `
+              <div class="meta-box">
+                <div class="meta-box-label">Cuisson</div>
+                <div class="meta-box-val">🔥 ${cookTime} min</div>
               </div>
             ` : ''}
+            ${restTime > 0 ? `
+              <div class="meta-box">
+                <div class="meta-box-label">Repos</div>
+                <div class="meta-box-val">⏳ ${restTime} min</div>
+              </div>
+            ` : ''}
+            ${totalTime > 0 ? `
+              <div class="meta-box">
+                <div class="meta-box-label">Temps Total</div>
+                <div class="meta-box-val">🕒 ${totalTime} min</div>
+              </div>
+            ` : ''}
+            <div class="meta-box">
+              <div class="meta-box-label">Difficulté</div>
+              <div class="meta-box-val">📊 ${r.difficulty || 'Moyen'}</div>
+            </div>
+            <div class="meta-box">
+              <div class="meta-box-label">Budget</div>
+              <div class="meta-box-val">💰 ${r.cost || 'Moyen'}</div>
+            </div>
+          </div>
+
+          ${r.description ? `
+            <div class="recipe-description-box">
+              <p class="recipe-description-text">
+                "${r.description}"
+              </p>
+            </div>
+          ` : ''}
+
+          <!-- Dynamic Portions Scaler & Columns -->
+          <div class="detail-content-columns">
+            
+            <!-- Ingredients Column (Left) -->
+            <div class="ingredients-panel">
+              <div class="panel-title">
+                <span>Ingrédients</span>
+                
+                <!-- Portions Adjuster -->
+                <div class="servings-scaler-wrapper" title="Ajuster le nombre de personnes">
+                  <button class="scaler-btn" id="btn-scale-down" aria-label="Moins de portions">-</button>
+                  <span class="servings-count-display" id="detail-servings-display">
+                    👥 ${this.currentServings} pers.
+                  </span>
+                  <button class="scaler-btn" id="btn-scale-up" aria-label="Plus de portions">+</button>
+                </div>
+              </div>
+
+              <div class="ingredients-checklist" id="ingredients-checklist">
+                ${this.renderIngredientsList()}
+              </div>
+
+              ${r.notes ? `
+                <div class="chef-notes-box">
+                  <div class="chef-notes-title">
+                    <span>💡</span>
+                    <span>Secret du Chef</span>
+                  </div>
+                  <p style="margin: 0; line-height: 1.5;">${r.notes}</p>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Instructions / Steps Column (Right) -->
+            <div class="steps-panel">
+              <div class="panel-title">
+                <span>Préparation (${(r.steps || []).length} étapes)</span>
+              </div>
+
+              <div class="steps-list" id="steps-list">
+                ${this.renderStepsList()}
+              </div>
+            </div>
+
           </div>
 
         </div>
-
       </div>
     `;
 
@@ -224,25 +273,55 @@ export const RecipeDetailComponent = {
     }
 
     const scaleFactor = this.currentServings / (r.base_servings || 4);
+    const hasSections = r.ingredients.some(i => i.section && i.section.trim());
 
-    return r.ingredients.map((ing, idx) => {
-      let formattedQty = '';
-      if (ing.quantity !== null && ing.quantity !== undefined) {
-        const scaled = ing.quantity * scaleFactor;
-        formattedQty = this.formatQuantity(scaled);
+    if (!hasSections) {
+      return r.ingredients.map((ing, idx) => this.renderIngredientItem(ing, idx, scaleFactor)).join('');
+    }
+
+    // Group ingredients by section while preserving order
+    const sectionsMap = new Map();
+    r.ingredients.forEach((ing, idx) => {
+      const secKey = (ing.section && ing.section.trim()) ? ing.section.trim() : '__default__';
+      if (!sectionsMap.has(secKey)) {
+        sectionsMap.set(secKey, []);
       }
+      sectionsMap.get(secKey).push({ ing, idx });
+    });
 
-      return `
-        <div class="ingredient-item" data-idx="${idx}">
-          <input type="checkbox" id="ing-check-${idx}" style="cursor: pointer; accent-color: var(--primary);">
-          <label for="ing-check-${idx}" style="cursor: pointer; flex: 1; display: flex; align-items: baseline; gap: 8px;">
-            ${formattedQty ? `<span class="ingredient-qty">${formattedQty} ${ing.unit || ''}</span>` : ''}
-            <span class="ingredient-name">${ing.name}</span>
-            ${ing.notes ? `<span class="ingredient-notes">(${ing.notes})</span>` : ''}
-          </label>
-        </div>
-      `;
-    }).join('');
+    let html = '';
+    for (const [secName, items] of sectionsMap.entries()) {
+      if (secName !== '__default__') {
+        html += `
+          <div class="recipe-section-heading">
+            <span class="section-badge-icon">🥣</span>
+            <span class="section-heading-title">${secName}</span>
+          </div>
+        `;
+      }
+      html += items.map(({ ing, idx }) => this.renderIngredientItem(ing, idx, scaleFactor)).join('');
+    }
+
+    return html;
+  },
+
+  renderIngredientItem(ing, idx, scaleFactor) {
+    let formattedQty = '';
+    if (ing.quantity !== null && ing.quantity !== undefined) {
+      const scaled = ing.quantity * scaleFactor;
+      formattedQty = this.formatQuantity(scaled);
+    }
+
+    return `
+      <div class="ingredient-item" data-idx="${idx}">
+        <input type="checkbox" id="ing-check-${idx}" style="cursor: pointer; accent-color: var(--primary);">
+        <label for="ing-check-${idx}" style="cursor: pointer; flex: 1; display: flex; align-items: baseline; gap: 8px;">
+          ${formattedQty ? `<span class="ingredient-qty">${formattedQty} ${ing.unit || ''}</span>` : ''}
+          <span class="ingredient-name">${ing.name}</span>
+          ${ing.notes ? `<span class="ingredient-notes">(${ing.notes})</span>` : ''}
+        </label>
+      </div>
+    `;
   },
 
   renderStepsList() {
@@ -251,23 +330,54 @@ export const RecipeDetailComponent = {
       return `<p style="color: var(--text-muted); font-style: italic;">Aucune étape spécifiée.</p>`;
     }
 
-    return r.steps.map(step => {
-      const timerMins = step.timer_seconds ? Math.ceil(step.timer_seconds / 60) : 0;
-      return `
-        <div class="step-item">
-          <div class="step-num">${step.step_number}</div>
-          <div class="step-content">
-            <div>${step.instruction}</div>
-            ${step.timer_seconds > 0 ? `
-              <div class="step-timer-inline" data-seconds="${step.timer_seconds}">
-                <span>⏱️</span>
-                <span>Minuteur : ${timerMins} min (${step.timer_seconds >= 3600 ? `${Math.floor(step.timer_seconds/3600)}h${Math.floor((step.timer_seconds%3600)/60).toString().padStart(2, '0')}` : `${timerMins} min`})</span>
-              </div>
-            ` : ''}
+    const hasSections = r.steps.some(s => s.section && s.section.trim());
+
+    if (!hasSections) {
+      return r.steps.map(step => this.renderStepItem(step)).join('');
+    }
+
+    // Group steps by section while preserving order
+    const sectionsMap = new Map();
+    r.steps.forEach(step => {
+      const secKey = (step.section && step.section.trim()) ? step.section.trim() : '__default__';
+      if (!sectionsMap.has(secKey)) {
+        sectionsMap.set(secKey, []);
+      }
+      sectionsMap.get(secKey).push(step);
+    });
+
+    let html = '';
+    for (const [secName, stepsList] of sectionsMap.entries()) {
+      if (secName !== '__default__') {
+        html += `
+          <div class="recipe-section-heading step-section-heading">
+            <span class="section-badge-icon">👨‍🍳</span>
+            <span class="section-heading-title">${secName}</span>
           </div>
+        `;
+      }
+      html += stepsList.map(step => this.renderStepItem(step)).join('');
+    }
+
+    return html;
+  },
+
+  renderStepItem(step) {
+    const timerMins = step.timer_seconds ? Math.ceil(step.timer_seconds / 60) : 0;
+    return `
+      <div class="step-item">
+        <div class="step-num">${step.step_number}</div>
+        <div class="step-content">
+          <div>${step.instruction}</div>
+          ${step.timer_seconds > 0 ? `
+            <div class="step-timer-inline" data-seconds="${step.timer_seconds}">
+              <span>⏱️</span>
+              <span>Minuteur : ${timerMins} min (${step.timer_seconds >= 3600 ? `${Math.floor(step.timer_seconds/3600)}h${Math.floor((step.timer_seconds%3600)/60).toString().padStart(2, '0')}` : `${timerMins} min`})</span>
+            </div>
+          ` : ''}
         </div>
-      `;
-    }).join('');
+      </div>
+    `;
   },
 
   formatQuantity(val) {
@@ -286,6 +396,24 @@ export const RecipeDetailComponent = {
   },
 
   bindDetailEvents() {
+    // Back to Catalog Button
+    const btnBack = document.getElementById('btn-back-to-catalog');
+    if (btnBack) {
+      btnBack.addEventListener('click', () => {
+        this.close(true);
+      });
+    }
+
+    // Favorite Toggle Button
+    const btnFav = document.getElementById('btn-detail-favorite');
+    if (btnFav) {
+      btnFav.addEventListener('click', () => {
+        if (this.currentRecipe && this.onToggleFavorite) {
+          this.onToggleFavorite(this.currentRecipe.id);
+        }
+      });
+    }
+
     // Servings Scaler Buttons
     const btnDown = document.getElementById('btn-scale-down');
     const btnUp = document.getElementById('btn-scale-up');
@@ -320,7 +448,6 @@ export const RecipeDetailComponent = {
       btnCook.addEventListener('click', () => {
         const recipeToCook = this.currentRecipe;
         const servingsToCook = this.currentServings;
-        this.close();
         this.onStartCooking(recipeToCook, servingsToCook);
       });
     }
@@ -346,7 +473,6 @@ export const RecipeDetailComponent = {
     if (btnEdit) {
       btnEdit.addEventListener('click', () => {
         const recipeToEdit = this.currentRecipe;
-        this.close();
         this.onEditRecipe(recipeToEdit);
       });
     }

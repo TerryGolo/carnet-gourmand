@@ -231,29 +231,30 @@ export const RecipesComponent = {
 
     const fallbackImg = "https://images.unsplash.com/photo-1495521821757-a1efb6729352?auto=format&fit=crop&w=800&q=80";
 
-    grid.innerHTML = this.state.recipes.map(recipe => {
+    grid.innerHTML = (this.state.recipes || []).map(recipe => {
       const imgUrl = recipe.image_url || fallbackImg;
       const prepTime = recipe.prep_time_min || 0;
       const cookTime = recipe.cook_time_min || 0;
       const totalTime = recipe.total_time_min || (prepTime + cookTime);
-      const isFav = recipe.is_favorite;
+      const isFav = Boolean(recipe.is_favorite);
 
-      const tagsHtml = (recipe.tags || []).slice(0, 3).map(t => `
-        <span class="tag-badge">#${t.name}</span>
-      `).join('');
+      const tagsHtml = (recipe.tags || []).slice(0, 3).map(t => {
+        const tagName = (typeof t === 'object' && t !== null) ? t.name : t;
+        return `<span class="tag-badge">#${tagName}</span>`;
+      }).join('');
 
       return `
         <article class="recipe-card" data-id="${recipe.id}">
           <div class="recipe-card-media">
-            <img src="${imgUrl}" alt="${recipe.title}" class="recipe-card-img" loading="lazy" onerror="this.src='${fallbackImg}'">
-            <span class="recipe-card-category">${recipe.category}</span>
+            <img src="${imgUrl}" alt="${recipe.title || ''}" class="recipe-card-img" loading="lazy" onerror="this.src='${fallbackImg}'">
+            <span class="recipe-card-category">${recipe.category || 'Plat'}</span>
             <button class="recipe-card-favorite-btn" data-fav-id="${recipe.id}" title="${isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}">
               ${isFav ? '⭐' : '☆'}
             </button>
           </div>
           
           <div class="recipe-card-body">
-            <h3 class="recipe-card-title">${recipe.title}</h3>
+            <h3 class="recipe-card-title">${recipe.title || ''}</h3>
             <p class="recipe-card-desc">${recipe.description || 'Une délicieuse recette maison à savourer.'}</p>
             
             ${tagsHtml ? `<div class="recipe-card-tags">${tagsHtml}</div>` : ''}
@@ -271,11 +272,11 @@ export const RecipesComponent = {
               ` : ''}
               <div class="recipe-meta-item" title="Portions">
                 <span>👥</span>
-                <span>${recipe.base_servings} pers.</span>
+                <span>${recipe.base_servings || 4} pers.</span>
               </div>
               <div class="recipe-meta-item" title="Difficulté">
                 <span>📊</span>
-                <span>${recipe.difficulty}</span>
+                <span>${recipe.difficulty || 'Moyen'}</span>
               </div>
             </div>
           </div>

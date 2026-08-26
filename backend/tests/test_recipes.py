@@ -142,3 +142,85 @@ def test_create_and_read_recipe(client):
     # Verify not found after delete
     get_after_del = client.get(f"/api/recipes/{recipe_id}")
     assert get_after_del.status_code == 404
+
+
+def test_recipe_with_sections(client):
+    """Test creating, reading, and updating recipes with sections for ingredients and steps"""
+    recipe_payload = {
+        "title": "Poulet Tikka au Yogourt",
+        "description": "Poulet mariné au yogourt et épices, cuit avec sauce crémeuse.",
+        "category": "Plat",
+        "prep_time_min": 25,
+        "cook_time_min": 35,
+        "rest_time_min": 240,
+        "base_servings": 4,
+        "difficulty": "Moyen",
+        "cost": "Moyen",
+        "is_favorite": True,
+        "tags": ["Indien", "Poulet", "Épicé"],
+        "ingredients": [
+            {"section": "Poulet mariné", "quantity": 900, "unit": "g", "name": "Hauts de cuisses", "notes": None, "position": 0},
+            {"section": "Poulet mariné", "quantity": 180, "unit": "ml", "name": "Yogourt 11%", "notes": None, "position": 1},
+            {"section": "Sauce", "quantity": 2, "unit": "pièces", "name": "Oignons", "notes": "émincés", "position": 2},
+            {"section": "Sauce", "quantity": 1, "unit": "boîte", "name": "Tomates en dés", "notes": None, "position": 3},
+            {"section": "Garniture & Service", "quantity": 1, "unit": "poignée", "name": "Coriandre", "notes": None, "position": 4}
+        ],
+        "steps": [
+            {"section": "Poulet mariné", "step_number": 1, "instruction": "Mélanger le yogourt et les épices et enrober le poulet.", "timer_seconds": 180},
+            {"section": "Poulet mariné", "step_number": 2, "instruction": "Laisser mariner 4h au frais.", "timer_seconds": 14400},
+            {"section": "Sauce", "step_number": 3, "instruction": "Faire dorer les oignons dans le beurre.", "timer_seconds": 420},
+            {"section": "Sauce", "step_number": 4, "instruction": "Ajouter les tomates et laisser mijoter 15 min.", "timer_seconds": 900},
+            {"section": "Garniture & Service", "step_number": 5, "instruction": "Dresser et parsemer de coriandre.", "timer_seconds": 0}
+        ]
+    }
+
+    # Create recipe with sections
+    create_res = client.post("/api/recipes", json=recipe_payload)
+    assert create_res.status_code == 201
+    created = create_res.json()
+    assert created["id"] is not None
+    assert len(created["ingredients"]) == 5
+    assert len(created["steps"]) == 5
+
+    # Check ingredient sections
+    assert created["ingredients"][0]["section"] == "Poulet mariné"
+    assert created["ingredients"][1]["section"] == "Poulet mariné"
+    assert created["ingredients"][2]["section"] == "Sauce"
+    assert created["ingredients"][3]["section"] == "Sauce"
+    assert created["ingredients"][4]["section"] == "Garniture & Service"
+
+    # Check step sections
+    assert created["steps"][0]["section"] == "Poulet mariné"
+    assert created["steps"][1]["section"] == "Poulet mariné"
+    assert created["steps"][2]["section"] == "Sauce"
+    assert created["steps"][3]["section"] == "Sauce"
+    assert created["steps"][4]["section"] == "Garniture & Service"
+
+    recipe_id = created["id"]
+
+    # Read recipe by id
+    get_res = client.get(f"/api/recipes/{recipe_id}")
+    assert get_res.status_code == 200
+    fetched = get_res.json()
+    assert fetched["ingredients"][0]["section"] == "Poulet mariné"
+    assert fetched["steps"][2]["section"] == "Sauce"
+
+    # Update recipe sections
+    update_payload = {
+        "ingredients": [
+            {"section": "Base", "quantity": 500, "unit": "g", "name": "Poulet", "notes": None, "position": 0},
+            {"section": "Sauce maison", "quantity": 100, "unit": "ml", "name": "Crème", "notes": None, "position": 1}
+        ],
+        "steps": [
+            {"section": "Base", "step_number": 1, "instruction": "Cuire le poulet.", "timer_seconds": 600},
+            {"section": "Sauce maison", "step_number": 2, "instruction": "Ajouter la crème.", "timer_seconds": 120}
+        ]
+    }
+    update_res = client.put(f"/api/recipes/{recipe_id}", json=update_payload)
+    assert update_res.status_code == 200
+    updated = update_res.json()
+    assert len(updated["ingredients"]) == 2
+    assert updated["ingredients"][0]["section"] == "Base"
+    assert updated["ingredients"][1]["section"] == "Sauce maison"
+    assert updated["steps"][0]["section"] == "Base"
+    assert updated["steps"][1]["section"] == "Sauce maison"

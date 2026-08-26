@@ -152,7 +152,8 @@
 .cooking-step-meta {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
   margin-bottom: 24px;
 }
 
@@ -166,6 +167,20 @@
   border-radius: var(--radius-full);
 }
 
+.cooking-section-badge {
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #FBBF24;
+  background: rgba(217, 119, 6, 0.15);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  padding: 5px 14px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .cooking-time-badge {
   background: rgba(217, 119, 6, 0.2);
   border: 1px solid rgba(217, 119, 6, 0.4);
@@ -174,6 +189,7 @@
   border-radius: var(--radius-full);
   font-size: 0.9rem;
   font-weight: 600;
+  margin-left: auto;
 }
 
 .cooking-instruction {
@@ -340,6 +356,20 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.cooking-drawer-section-heading {
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  font-weight: 700;
+  color: #FBBF24;
+  padding: 10px 0 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  margin-top: 8px;
+}
+
+.cooking-drawer-section-heading:first-child {
+  margin-top: 0;
 }
 
 .cooking-drawer-item {

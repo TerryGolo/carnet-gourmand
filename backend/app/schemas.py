@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 
 class IngredientBase(BaseModel):
+    section: Optional[str] = Field(default=None, description="Section optionnelle (ex: Marinade, Sauce, Pâte)")
     quantity: Optional[float] = Field(default=None, description="Quantité numérique")
     unit: Optional[str] = Field(default=None, description="Unité de mesure (g, ml, c. à soupe, etc.)")
     name: str = Field(..., min_length=1, description="Nom de l'ingrédient")
@@ -23,6 +24,7 @@ class IngredientResponse(IngredientBase):
 
 
 class StepBase(BaseModel):
+    section: Optional[str] = Field(default=None, description="Section optionnelle (ex: Marinade, Sauce, Cuisson)")
     step_number: int = Field(default=1, description="Numéro de l'étape")
     instruction: str = Field(..., min_length=1, description="Texte de l'instruction")
     timer_seconds: Optional[int] = Field(default=0, description="Durée de minuteur recommandée en secondes")

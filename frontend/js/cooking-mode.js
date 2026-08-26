@@ -175,9 +175,30 @@ export const CookingModeComponent = {
     const progressPercent = ((this.completedSteps.size) / totalSteps) * 100;
     document.getElementById('cooking-progress-fill').style.width = `${progressPercent}%`;
 
-    // Step Badge
+    // Step Badge & Section Badge
     document.getElementById('cooking-step-badge').textContent = `Étape ${this.currentStepIndex + 1} / ${totalSteps}`;
     
+    let sectionBadge = document.getElementById('cooking-step-section-badge');
+    if (!sectionBadge) {
+      // Create section badge element if not present in markup
+      const metaContainer = document.querySelector('.cooking-step-meta');
+      if (metaContainer) {
+        sectionBadge = document.createElement('span');
+        sectionBadge.id = 'cooking-step-section-badge';
+        sectionBadge.className = 'cooking-section-badge';
+        metaContainer.insertBefore(sectionBadge, document.getElementById('cooking-step-badge'));
+      }
+    }
+
+    if (sectionBadge) {
+      if (currentStep.section && currentStep.section.trim()) {
+        sectionBadge.textContent = currentStep.section.trim();
+        sectionBadge.classList.remove('hidden');
+      } else {
+        sectionBadge.classList.add('hidden');
+      }
+    }
+
     // Instruction Text
     document.getElementById('cooking-instruction-text').textContent = currentStep.instruction;
 
@@ -275,20 +296,45 @@ export const CookingModeComponent = {
     }
 
     const scaleFactor = this.currentServings / (this.recipe.base_servings || 4);
+    const hasSections = ingredients.some(i => i.section && i.section.trim());
 
-    container.innerHTML = ingredients.map(ing => {
-      let qtyStr = '';
-      if (ing.quantity !== null && ing.quantity !== undefined) {
-        const scaled = Math.round(ing.quantity * scaleFactor * 10) / 10;
-        qtyStr = `${scaled} ${ing.unit || ''}`;
+    if (!hasSections) {
+      container.innerHTML = ingredients.map(ing => this.renderDrawerIngredientItem(ing, scaleFactor)).join('');
+      return;
+    }
+
+    // Group ingredients by section
+    const sectionsMap = new Map();
+    ingredients.forEach(ing => {
+      const secKey = (ing.section && ing.section.trim()) ? ing.section.trim() : '__default__';
+      if (!sectionsMap.has(secKey)) {
+        sectionsMap.set(secKey, []);
       }
+      sectionsMap.get(secKey).push(ing);
+    });
 
-      return `
-        <div class="cooking-drawer-item">
-          <span>${ing.name} ${ing.notes ? `<small style="color: #78716C">(${ing.notes})</small>` : ''}</span>
-          <span class="cooking-drawer-qty">${qtyStr}</span>
-        </div>
-      `;
-    }).join('');
+    let html = '';
+    for (const [secName, items] of sectionsMap.entries()) {
+      if (secName !== '__default__') {
+        html += `<div class="cooking-drawer-section-heading">🥣 ${secName}</div>`;
+      }
+      html += items.map(ing => this.renderDrawerIngredientItem(ing, scaleFactor)).join('');
+    }
+    container.innerHTML = html;
+  },
+
+  renderDrawerIngredientItem(ing, scaleFactor) {
+    let qtyStr = '';
+    if (ing.quantity !== null && ing.quantity !== undefined) {
+      const scaled = Math.round(ing.quantity * scaleFactor * 10) / 10;
+      qtyStr = `${scaled} ${ing.unit || ''}`;
+    }
+
+    return `
+      <div class="cooking-drawer-item">
+        <span>${ing.name} ${ing.notes ? `<small style="color: #78716C">(${ing.notes})</small>` : ''}</span>
+        <span class="cooking-drawer-qty">${qtyStr}</span>
+      </div>
+    `;
   }
 };

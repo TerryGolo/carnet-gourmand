@@ -79,15 +79,20 @@ RÈGLES IMPÉRATIVES DE RESTRUCTURATION :
    - Pour chaque étape impliquant un temps d'attente, de cuisson, de repos ou de mijotage (ex: 'au four 3h30', 'mijoter 10 minutes', 'dorer 6 minutes', 'réchauffer 30 secondes'), calcule et renseigne la durée exacte en SECONDES dans `timer_seconds` (ex: 3h30 = 12600, 10 min = 600, 6 min = 360, 30 sec = 30).
    - Indique 0 si l'étape est instantanée ou ne nécessite pas de minuteur.
 
-3. TRADUCTION & LOCALISATION EN FRANÇAIS :
-   - Tout le contenu (titre, description, nom des ingrédients, notes, instructions, astuces) DOIT être rédigé en français soigné, naturel et professionnel.
+3. SECTIONS CULINAIRES (OPTIONNELLES MAIS RECOMMANDÉES LORSQUE PERTINENT) :
+   - Si la recette comporte des composantes distinctes (ex: 'Marinade', 'Sauce', 'Pâte', 'Garniture & Service', 'Assemblage'), renseigne la propriété `section` pour chaque ingrédient et chaque étape correspondante.
+   - Ne crée JAMAIS d'étape de préparation dont l'instruction est simplement le nom d'une section (ex: ne fais pas une étape 'Sauce' ou 'Poulet mariné' avec instruction vide). Renseigne plutôt le champ `section`.
+   - Si la recette est simple ou ne nécessite pas de découpage en composantes, laisse `section` à null.
+
+4. TRADUCTION & LOCALISATION EN FRANÇAIS :
+   - Tout le contenu (titre, description, nom des ingrédients, notes, instructions, astuces, sections) DOIT être rédigé en français soigné, naturel et professionnel.
    - Si la recette d'origine est en anglais ou autre langue, traduis et adapte avec les termes culinaires français appropriés.
 
-4. NORMALISATION DES INGRÉDIENTS :
+5. NORMALISATION DES INGRÉDIENTS :
    - Sépare distinctement la quantité numérique (ex: 1.5, 250), l'unité de mesure standardisée (g, kg, ml, cl, l, c. à soupe, c. à café, pièce, etc.), le nom de l'ingrédient, et les éventuelles précisions dans les notes (ex: 'finement émincé', 'sans peau').
    - Convertis les unités impériales courantes en unités métriques compréhensibles (ex: lbs -> kg/g, cups -> ml/g si pertinent, tbsp -> c. à soupe, etc.).
 
-5. ASTUCES DU CHEF & TAGS :
+6. ASTUCES DU CHEF & TAGS :
    - Rédige un secret ou conseil du chef pertinent dans `notes`.
    - Attribue 3 à 5 tags pertinents (ex: 'Mexicain', 'Mijoté', 'Convivial', 'Zéro Gaspillage').
 
@@ -99,12 +104,12 @@ Tu dois répondre STRICTEMENT par un objet JSON valide conforme au schéma deman
 def build_recipe_prompt(recipe_data: Dict[str, Any], custom_instructions: Optional[str] = None) -> str:
     """Creates the user prompt payload from current recipe structure"""
     ingredients_str = "\n".join([
-        f"- {i.get('quantity') or ''} {i.get('unit') or ''} {i.get('name', '')} ({i.get('notes') or ''})".strip()
+        f"- [{i.get('section') or 'Principal'}] {i.get('quantity') or ''} {i.get('unit') or ''} {i.get('name', '')} ({i.get('notes') or ''})".strip()
         for i in recipe_data.get("ingredients", [])
     ])
 
     steps_str = "\n".join([
-        f"Étape {s.get('step_number', idx+1)}: {s.get('instruction', '')}"
+        f"Étape {s.get('step_number', idx+1)} [{s.get('section') or 'Général'}]: {s.get('instruction', '')}"
         for idx, s in enumerate(recipe_data.get("steps", []))
     ])
 
@@ -141,10 +146,12 @@ INSTRUCTIONS / ÉTAPES BRUTES :
   "notes": "Astuce du chef",
   "tags": ["Tag1", "Tag2", "Tag3"],
   "ingredients": [
-    {"quantity": 1.35, "unit": "kg", "name": "Épaule de porc", "notes": "coupée en gros dés", "position": 0}
+    {"section": "Poulet mariné", "quantity": 900, "unit": "g", "name": "Hauts de cuisses de poulet", "notes": "coupés en morceaux", "position": 0},
+    {"section": "Sauce", "quantity": 1, "unit": "boîte", "name": "Tomates en dés", "notes": "398 ml", "position": 1}
   ],
   "steps": [
-    {"step_number": 1, "instruction": "Texte clair de l'action...", "timer_seconds": 0}
+    {"section": "Poulet mariné", "step_number": 1, "instruction": "Dans un bol, mélanger les épices avec le yogourt et enrober le poulet...", "timer_seconds": 0},
+    {"section": "Sauce", "step_number": 2, "instruction": "Faire suer les oignons dans le beurre pendant 7 minutes...", "timer_seconds": 420}
   ]
 }"""
 
@@ -269,7 +276,9 @@ async def refine_recipe_with_ai(
             except (ValueError, TypeError):
                 qty = None
 
+        sec = ing.get("section")
         ingredients.append(schemas.IngredientCreate(
+            section=str(sec).strip() if sec else None,
             quantity=qty,
             unit=ing.get("unit") or None,
             name=str(ing.get("name") or "Ingrédient").strip(),
@@ -287,7 +296,9 @@ async def refine_recipe_with_ai(
         except (ValueError, TypeError):
             timer = 0
 
+        sec = stp.get("section")
         steps.append(schemas.StepCreate(
+            section=str(sec).strip() if sec else None,
             step_number=idx + 1,
             instruction=str(stp.get("instruction") or "").strip(),
             timer_seconds=timer

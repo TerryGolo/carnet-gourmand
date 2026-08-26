@@ -317,65 +317,164 @@ SAMPLE_RECIPES = [
         "is_favorite": True,
         "tags": ["Mexicain", "Tacos", "Porc", "Zéro Gaspillage", "Mijoté", "Convivial"],
         "ingredients": [
-            {"quantity": 1.35, "unit": "kg", "name": "Épaule de porc sans os", "notes": "coupée en gros cubes de 5 cm", "position": 0},
-            {"quantity": 2, "unit": "pièces", "name": "Oignons moyens", "notes": "1 émincé pour le service, 1 en quartiers", "position": 1},
-            {"quantity": 6, "unit": "gousses", "name": "Ail frais", "notes": "pelées et coupées en deux", "position": 2},
-            {"quantity": 1, "unit": "pièce", "name": "Orange non traitée", "notes": "coupée en 4 et pressée", "position": 3},
-            {"quantity": 2, "unit": "pièces", "name": "Feuilles de laurier", "notes": "séchées", "position": 4},
-            {"quantity": 1, "unit": "pièce", "name": "Bâton de cannelle", "notes": "cassé en morceaux", "position": 5},
-            {"quantity": 60, "unit": "ml", "name": "Huile végétale neutre", "notes": None, "position": 6},
-            {"quantity": 1, "unit": "c. à soupe", "name": "Gros sel de mer", "notes": "plus pour l'assaisonnement", "position": 7},
-            {"quantity": 700, "unit": "g", "name": "Tomatillos frais", "notes": "pelés et coupés en deux (environ 6 pièces)", "position": 8},
-            {"quantity": 2, "unit": "pièces", "name": "Piments Jalapeños", "notes": "équeutés et coupés en deux", "position": 9},
-            {"quantity": 0.5, "unit": "bouquet", "name": "Coriandre fraîche", "notes": "finement ciselée", "position": 10},
-            {"quantity": 24, "unit": "pièces", "name": "Petites tortillas de maïs", "notes": "fraîches", "position": 11},
-            {"quantity": 150, "unit": "g", "name": "Queso fresco ou Feta", "notes": "émietté", "position": 12},
-            {"quantity": 3, "unit": "pièces", "name": "Limes (citrons verts)", "notes": "coupées en quartiers", "position": 13}
+            {"section": "Carnitas de porc", "quantity": 1.35, "unit": "kg", "name": "Épaule de porc sans os", "notes": "coupée en gros cubes de 5 cm", "position": 0},
+            {"section": "Carnitas de porc", "quantity": 1, "unit": "pièce", "name": "Oignon moyen", "notes": "coupé en quartiers", "position": 1},
+            {"section": "Carnitas de porc", "quantity": 4, "unit": "gousses", "name": "Ail frais", "notes": "pelées et coupées en deux", "position": 2},
+            {"section": "Carnitas de porc", "quantity": 1, "unit": "pièce", "name": "Orange non traitée", "notes": "coupée en 4 et pressée", "position": 3},
+            {"section": "Carnitas de porc", "quantity": 2, "unit": "pièces", "name": "Feuilles de laurier", "notes": "séchées", "position": 4},
+            {"section": "Carnitas de porc", "quantity": 1, "unit": "pièce", "name": "Bâton de cannelle", "notes": "cassé en morceaux", "position": 5},
+            {"section": "Carnitas de porc", "quantity": 60, "unit": "ml", "name": "Huile végétale neutre", "notes": None, "position": 6},
+            {"section": "Carnitas de porc", "quantity": 1, "unit": "c. à soupe", "name": "Gros sel de mer", "notes": "plus pour l'assaisonnement", "position": 7},
+            {"section": "Salsa Verde", "quantity": 700, "unit": "g", "name": "Tomatillos frais", "notes": "pelés et coupés en deux (environ 6 pièces)", "position": 8},
+            {"section": "Salsa Verde", "quantity": 1, "unit": "pièce", "name": "Oignon moyen", "notes": "en quartiers pour la cuisson", "position": 9},
+            {"section": "Salsa Verde", "quantity": 2, "unit": "gousses", "name": "Ail frais", "notes": "pelées et coupées en deux", "position": 10},
+            {"section": "Salsa Verde", "quantity": 2, "unit": "pièces", "name": "Piments Jalapeños", "notes": "équeutés et coupés en deux", "position": 11},
+            {"section": "Garniture & Service", "quantity": 1, "unit": "pièce", "name": "Oignon moyen", "notes": "finement émincé", "position": 12},
+            {"section": "Garniture & Service", "quantity": 0.5, "unit": "bouquet", "name": "Coriandre fraîche", "notes": "finement ciselée", "position": 13},
+            {"section": "Garniture & Service", "quantity": 24, "unit": "pièces", "name": "Petites tortillas de maïs", "notes": "fraîches", "position": 14},
+            {"section": "Garniture & Service", "quantity": 150, "unit": "g", "name": "Queso fresco ou Feta", "notes": "émietté", "position": 15},
+            {"section": "Garniture & Service", "quantity": 3, "unit": "pièces", "name": "Limes (citrons verts)", "notes": "coupées en quartiers", "position": 16}
         ],
         "steps": [
             {
+                "section": "Garniture & Service",
                 "step_number": 1,
                 "instruction": "Préchauffez le four à 135°C (275°F) avec la grille au milieu. Coupez un oignon en petits dés fins et mélangez-le dans un bol avec la coriandre fraîche ciselée. Réservez au frais pour le dressage final.",
                 "timer_seconds": 0
             },
             {
+                "section": "Carnitas de porc",
                 "step_number": 2,
-                "instruction": "Assaisonnez les cubes de porc avec 1 cuillère à soupe de sel. Disposez-les serrés dans un plat allant au four (23x33 cm). Pressez les 4 quartiers d'orange sur la viande puis glissez les écorces entre les morceaux. Ajoutez 2 quartiers d'oignon, 4 demi-gousses d'ail, les feuilles de laurier et le bâton de cannelle.",
+                "instruction": "Assaisonnez les cubes de porc avec 1 cuillère à soupe de sel. Disposez-les serrés dans un plat allant au four (23x33 cm). Pressez les 4 quartiers d'orange sur la viande puis glissez les écorces entre les morceaux. Ajoutez les quartiers d'oignon, l'ail, les feuilles de laurier et le bâton de cannelle.",
                 "timer_seconds": 0
             },
             {
+                "section": "Carnitas de porc",
                 "step_number": 3,
                 "instruction": "Arrosez la surface de porc avec l'huile végétale. Couvrez très hermétiquement le plat d'une double feuille de papier d'aluminium. Enfournez et laissez confire doucement jusqu'à ce que la viande soit ultra tendre et se défasse à la fourchette, environ 3h30.",
                 "timer_seconds": 12600
             },
             {
+                "section": "Carnitas de porc",
                 "step_number": 4,
                 "instruction": "Placez une passoire fine sur un grand récipient. Retirez et jetez les écorces d'orange, le laurier et la cannelle. Transférez le porc et son jus dans la passoire et laissez égoutter 10 minutes. Remettez le porc dans son plat et versez le jus de cuisson dans une casserole moyenne.",
                 "timer_seconds": 600
             },
             {
+                "section": "Salsa Verde",
                 "step_number": 5,
-                "instruction": "Dans la casserole contenant le jus de porc dégraissé, ajoutez les tomatillos coupés en deux, les 2 derniers quartiers d'oignon, 2 demi-gousses d'ail et les jalapeños. Complétez avec de l'eau pour couvrir à mi-hauteur. Portez à ébullition puis laissez mijoter 10 minutes jusqu'à tendreté des légumes.",
+                "instruction": "Dans la casserole contenant le jus de porc dégraissé, ajoutez les tomatillos coupés en deux, les quartiers d'oignon restant, l'ail et les jalapeños. Complétez avec de l'eau pour couvrir à mi-hauteur. Portez à ébullition puis laissez mijoter 10 minutes jusqu'à tendreté des légumes.",
                 "timer_seconds": 600
             },
             {
+                "section": "Salsa Verde",
                 "step_number": 6,
                 "instruction": "Mixez la salsa au mixeur plongeant jusqu'à consistance lisse et nappante. Salez au goût et réservez au frais. Effilochez le porc en gros morceaux à l'aide de deux fourchettes en incorporant une cuillère de son gras réservé pour préserver tout le moelleux.",
                 "timer_seconds": 0
             },
             {
+                "section": "Carnitas de porc",
                 "step_number": 7,
                 "instruction": "Allumez le gril du four (broiler) à puissance maximale. Enfournez le porc effiloché pendant 6 minutes jusqu'à ce que les pointes soient bien dorées et croustillantes. Mélangez pour exposer de nouveaux morceaux et repassez sous le gril 6 minutes supplémentaires.",
                 "timer_seconds": 720
             },
             {
+                "section": "Garniture & Service",
                 "step_number": 8,
                 "instruction": "Faites chauffer une poêle en fonte à feu vif. Trempez rapidement chaque tortilla de maïs dans un bol d'eau, puis déposez-la dans la poêle chaude 30 secondes par face jusqu'à ce qu'elle soit souple et légèrement tachetée. Réservez au chaud dans un torchon propre.",
                 "timer_seconds": 30
             },
             {
+                "section": "Garniture & Service",
                 "step_number": 9,
                 "instruction": "Pour servir, superposez deux tortillas de maïs chaudes. Déposez une généreuse portion de carnitas croustillantes au centre, nappez de salsa verde maison, parsemez du mélange oignon-coriandre et de fromage émietté. Dégustez aussitôt avec un quartier de lime !",
+                "timer_seconds": 0
+            }
+        ]
+    },
+    {
+        "title": "Poulet Tikka au Yogourt & Sauce aux Épinards",
+        "description": "Le classique indien revisité : hauts de cuisses marinés au yogourt 11% et épices garam masala, grillés au four puis mijotés dans une sauce riche aux tomates et bébés épinards.",
+        "category": "Plat",
+        "prep_time_min": 25,
+        "cook_time_min": 35,
+        "rest_time_min": 240,
+        "base_servings": 4,
+        "difficulty": "Moyen",
+        "cost": "Moyen",
+        "image_url": "https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=1000&q=80",
+        "source_url": None,
+        "notes": "Une partie du mélange d'épices est réservée pour parfumer la sauce chaude avec les oignons dorés au beurre.",
+        "is_favorite": True,
+        "tags": ["Indien", "Épicé", "Poulet", "Mijoté", "Réconfortant"],
+        "ingredients": [
+            {"section": "Poulet mariné", "quantity": 30, "unit": "ml", "name": "Gingembre frais", "notes": "râpé finement (2 c. à soupe)", "position": 0},
+            {"section": "Poulet mariné", "quantity": 4, "unit": "gousses", "name": "Ail", "notes": "râpées finement", "position": 1},
+            {"section": "Poulet mariné", "quantity": 15, "unit": "ml", "name": "Garam masala", "notes": "1 c. à soupe", "position": 2},
+            {"section": "Poulet mariné", "quantity": 15, "unit": "ml", "name": "Paprika doux", "notes": "1 c. à soupe", "position": 3},
+            {"section": "Poulet mariné", "quantity": 5, "unit": "ml", "name": "Cumin moulu", "notes": "1 c. à thé", "position": 4},
+            {"section": "Poulet mariné", "quantity": 2.5, "unit": "ml", "name": "Curcuma", "notes": "1/2 c. à thé", "position": 5},
+            {"section": "Poulet mariné", "quantity": 1, "unit": "ml", "name": "Piment de cayenne", "notes": "1/4 c. à thé", "position": 6},
+            {"section": "Poulet mariné", "quantity": 7.5, "unit": "ml", "name": "Sel", "notes": "1 1/2 c. à thé", "position": 7},
+            {"section": "Poulet mariné", "quantity": 5, "unit": "ml", "name": "Huile végétale", "notes": "1 c. à thé", "position": 8},
+            {"section": "Poulet mariné", "quantity": 180, "unit": "ml", "name": "Yogourt nature 11%", "notes": "3/4 tasse", "position": 9},
+            {"section": "Poulet mariné", "quantity": 900, "unit": "g", "name": "Hauts de cuisses de poulet désossés", "notes": "sans peau, coupés en 3 morceaux chacun", "position": 10},
+            {"section": "Sauce", "quantity": 2, "unit": "pièces", "name": "Oignons moyens", "notes": "émincés", "position": 11},
+            {"section": "Sauce", "quantity": 40, "unit": "g", "name": "Beurre doux", "notes": "3 c. à soupe", "position": 12},
+            {"section": "Sauce", "quantity": 1, "unit": "boîte", "name": "Tomates en dés (398 ml)", "notes": "14 oz", "position": 13},
+            {"section": "Sauce", "quantity": 250, "unit": "ml", "name": "Eau", "notes": "1 tasse", "position": 14},
+            {"section": "Sauce", "quantity": 250, "unit": "ml", "name": "Yogourt nature 11%", "notes": "1 tasse", "position": 15},
+            {"section": "Sauce", "quantity": 140, "unit": "g", "name": "Bébés épinards", "notes": "environ 6 tasses tassées", "position": 16},
+            {"section": "Garniture & Service", "quantity": 1, "unit": "poignée", "name": "Feuilles de coriandre fraîche", "notes": "pour le service", "position": 17},
+            {"section": "Garniture & Service", "quantity": 300, "unit": "g", "name": "Riz basmati cuit", "notes": "en accompagnement", "position": 18}
+        ],
+        "steps": [
+            {
+                "section": "Poulet mariné",
+                "step_number": 1,
+                "instruction": "Dans un petit bol, mélanger le gingembre râpé, l'ail, les épices (garam masala, paprika, cumin, curcuma, cayenne), le sel et l'huile. Poivrer généreusement.",
+                "timer_seconds": 180
+            },
+            {
+                "section": "Poulet mariné",
+                "step_number": 2,
+                "instruction": "Dans un autre bol, mélanger le yogourt avec la moitié du mélange d'épices. Ajouter les morceaux de poulet et bien les enrober. Couvrir et laisser mariner au réfrigérateur de 4 à 8 heures. Réserver le reste du mélange d'épices pour la sauce.",
+                "timer_seconds": 14400
+            },
+            {
+                "section": "Sauce",
+                "step_number": 3,
+                "instruction": "Dans une grande sauteuse à fond épais à feu moyen, faire suer les oignons émincés dans le beurre pendant 7 minutes jusqu'à belle coloration dorée.",
+                "timer_seconds": 420
+            },
+            {
+                "section": "Sauce",
+                "step_number": 4,
+                "instruction": "Ajouter le reste du mélange d'épices réservé et poursuivre la cuisson 1 minute en remuant constamment. Verser les tomates en dés et l'eau. Porter à ébullition, puis réduire le feu et laisser mijoter doucement 15 minutes.",
+                "timer_seconds": 900
+            },
+            {
+                "section": "Poulet mariné",
+                "step_number": 5,
+                "instruction": "Entre-temps, préchauffer le gril du four (broil) à haute température et tapisser une plaque de cuisson d'aluminium. Disposer les morceaux de poulet mariné et les faire griller 6 à 10 minutes par face jusqu'à ce qu'ils soient bien dorés et saisis.",
+                "timer_seconds": 600
+            },
+            {
+                "section": "Assemblage & Finition",
+                "step_number": 6,
+                "instruction": "Dans la sauteuse contenant la sauce chaude à feu doux, incorporer le yogourt puis ajouter le poulet grillé. Poursuivre la cuisson 5 minutes sans faire bouillir à gros bouillons.",
+                "timer_seconds": 300
+            },
+            {
+                "section": "Assemblage & Finition",
+                "step_number": 7,
+                "instruction": "Ajouter les bébés épinards et remuer 2 minutes jusqu'à ce qu'ils soient tombés. Rectifier l'assaisonnement.",
+                "timer_seconds": 120
+            },
+            {
+                "section": "Garniture & Service",
+                "step_number": 8,
+                "instruction": "Dresser dans de belles assiettes creuses avec le riz basmati chaud. Napper généreusement de sauce et parsemer de feuilles de coriandre fraîche.",
                 "timer_seconds": 0
             }
         ]

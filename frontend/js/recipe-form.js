@@ -19,7 +19,9 @@ export const RecipeFormComponent = {
     this.closeBtn = document.getElementById('btn-close-form');
     this.cancelBtn = document.getElementById('btn-cancel-form');
     this.addIngBtn = document.getElementById('btn-add-ingredient');
+    this.addIngSecBtn = document.getElementById('btn-add-ingredient-section');
     this.addStepBtn = document.getElementById('btn-add-step');
+    this.addStepSecBtn = document.getElementById('btn-add-step-section');
     this.doImportBtn = document.getElementById('btn-do-import');
     this.urlInput = document.getElementById('import-url-input');
     this.aiRefineFormBtn = document.getElementById('btn-ai-refine-form');
@@ -39,9 +41,21 @@ export const RecipeFormComponent = {
       this.appendIngredientRow();
     });
 
+    if (this.addIngSecBtn) {
+      this.addIngSecBtn.addEventListener('click', () => {
+        this.appendIngredientSectionHeader();
+      });
+    }
+
     this.addStepBtn.addEventListener('click', () => {
       this.appendStepRow();
     });
+
+    if (this.addStepSecBtn) {
+      this.addStepSecBtn.addEventListener('click', () => {
+        this.appendStepSectionHeader();
+      });
+    }
 
     this.doImportBtn.addEventListener('click', () => {
       this.handleUrlImport();
@@ -115,26 +129,9 @@ export const RecipeFormComponent = {
     document.getElementById('form-notes').value = recipe.notes || '';
     document.getElementById('form-tags').value = (recipe.tags || []).map(t => t.name || t).join(', ');
 
-    // Ingredients
-    const ingList = document.getElementById('form-ingredients-list');
-    ingList.innerHTML = '';
-    if (recipe.ingredients && recipe.ingredients.length > 0) {
-      recipe.ingredients.forEach(ing => this.appendIngredientRow(ing));
-    } else {
-      this.appendIngredientRow();
-    }
-
-    // Steps
-    const stepList = document.getElementById('form-steps-list');
-    stepList.innerHTML = '';
-    if (recipe.steps && recipe.steps.length > 0) {
-      recipe.steps.forEach(stp => this.appendStepRow({
-        instruction: stp.instruction,
-        timerMinutes: stp.timer_seconds ? Math.round(stp.timer_seconds / 60) : ''
-      }));
-    } else {
-      this.appendStepRow();
-    }
+    // Populate ingredients & steps
+    this.populateIngredientsList(recipe.ingredients);
+    this.populateStepsList(recipe.steps);
 
     this.modalOverlay.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
@@ -149,10 +146,108 @@ export const RecipeFormComponent = {
     this.modalOverlay.classList.add('hidden');
     document.body.style.overflow = '';
 
-    if (updateHistory && (window.location.pathname === '/nouveau' || window.location.pathname.includes('/modifier'))) {
-      window.history.pushState(null, '', '/');
+    if (updateHistory) {
+      if (this.isEditMode && this.editingId) {
+        const detailView = document.getElementById('recipe-detail-view');
+        if (detailView && !detailView.classList.contains('hidden')) {
+          window.history.pushState({ recipeId: this.editingId }, '', `/recettes/${this.editingId}`);
+          return;
+        }
+      }
+      if (window.location.pathname === '/nouveau' || window.location.pathname.includes('/modifier')) {
+        window.history.pushState(null, '', '/');
+        document.title = 'Carnet Gourmand 🍳 - Vos Recettes Maison';
+      }
     }
-    document.title = 'Carnet Gourmand 🍳 - Vos Recettes Maison';
+  },
+
+  populateIngredientsList(ingredients = []) {
+    const ingList = document.getElementById('form-ingredients-list');
+    ingList.innerHTML = '';
+
+    if (!ingredients || ingredients.length === 0) {
+      this.appendIngredientRow();
+      return;
+    }
+
+    let lastSection = null;
+    ingredients.forEach(ing => {
+      const sec = (ing.section && ing.section.trim()) ? ing.section.trim() : null;
+      if (sec && sec !== lastSection) {
+        this.appendIngredientSectionHeader(sec);
+        lastSection = sec;
+      }
+      this.appendIngredientRow(ing);
+    });
+  },
+
+  populateStepsList(steps = []) {
+    const stepList = document.getElementById('form-steps-list');
+    stepList.innerHTML = '';
+
+    if (!steps || steps.length === 0) {
+      this.appendStepRow();
+      return;
+    }
+
+    let lastSection = null;
+    steps.forEach(stp => {
+      const sec = (stp.section && stp.section.trim()) ? stp.section.trim() : null;
+      if (sec && sec !== lastSection) {
+        this.appendStepSectionHeader(sec);
+        lastSection = sec;
+      }
+      this.appendStepRow({
+        instruction: stp.instruction,
+        timerMinutes: stp.timer_seconds ? Math.round(stp.timer_seconds / 60) : ''
+      });
+    });
+  },
+
+  appendIngredientSectionHeader(sectionName = '') {
+    const list = document.getElementById('form-ingredients-list');
+    const row = document.createElement('div');
+    row.className = 'form-section-divider-row ing-section-divider';
+
+    row.innerHTML = `
+      <div class="section-divider-icon-box">
+        <span>🥣</span>
+        <span class="section-divider-tag">Section Ingrédients :</span>
+      </div>
+      <input type="text" class="form-control section-divider-input ing-section-name" placeholder="ex: Sauce, Marinade, Pâte..." value="${sectionName || ''}">
+      <button type="button" class="btn-remove-item" title="Supprimer cette section">✕</button>
+    `;
+
+    row.querySelector('.btn-remove-item').addEventListener('click', () => {
+      row.remove();
+    });
+
+    list.appendChild(row);
+    const input = row.querySelector('input');
+    if (!sectionName && input) input.focus();
+  },
+
+  appendStepSectionHeader(sectionName = '') {
+    const list = document.getElementById('form-steps-list');
+    const row = document.createElement('div');
+    row.className = 'form-section-divider-row step-section-divider';
+
+    row.innerHTML = `
+      <div class="section-divider-icon-box">
+        <span>👨‍🍳</span>
+        <span class="section-divider-tag">Section Préparation :</span>
+      </div>
+      <input type="text" class="form-control section-divider-input step-section-name" placeholder="ex: Cuisson, Marinade, Dressage..." value="${sectionName || ''}">
+      <button type="button" class="btn-remove-item" title="Supprimer cette section">✕</button>
+    `;
+
+    row.querySelector('.btn-remove-item').addEventListener('click', () => {
+      row.remove();
+    });
+
+    list.appendChild(row);
+    const input = row.querySelector('input');
+    if (!sectionName && input) input.focus();
   },
 
   appendIngredientRow(data = {}) {
@@ -177,12 +272,11 @@ export const RecipeFormComponent = {
 
   appendStepRow(data = {}) {
     const list = document.getElementById('form-steps-list');
-    const stepCount = list.querySelectorAll('.step-form-row').length + 1;
     const row = document.createElement('div');
     row.className = 'form-item-row step-form-row';
 
     row.innerHTML = `
-      <div style="font-weight: 700; color: var(--primary); min-width: 24px;">${stepCount}.</div>
+      <div class="step-num-display" style="font-weight: 700; color: var(--primary); min-width: 24px;">1.</div>
       <textarea class="form-control step-instruction flex-2" rows="2" placeholder="Instruction de l'étape *" required>${data.instruction || ''}</textarea>
       <input type="number" class="form-control step-timer" style="width: 110px;" min="0" placeholder="Minuteur (min)" value="${data.timerMinutes || ''}">
       <button type="button" class="btn-remove-item" title="Supprimer cette étape">✕</button>
@@ -194,12 +288,13 @@ export const RecipeFormComponent = {
     });
 
     list.appendChild(row);
+    this.reindexSteps();
   },
 
   reindexSteps() {
     const rows = document.querySelectorAll('.step-form-row');
     rows.forEach((row, idx) => {
-      const numDiv = row.querySelector('div');
+      const numDiv = row.querySelector('.step-num-display');
       if (numDiv) numDiv.textContent = `${idx + 1}.`;
     });
   },
@@ -207,39 +302,55 @@ export const RecipeFormComponent = {
   getFormDataPayload() {
     const title = document.getElementById('form-title').value.trim();
 
-    // Collect Ingredients
-    const ingRows = document.querySelectorAll('.ingredient-form-row');
+    // Collect Ingredients with section headers
+    const ingList = document.getElementById('form-ingredients-list');
     const ingredients = [];
-    ingRows.forEach((row, idx) => {
-      const name = row.querySelector('.ing-name').value.trim();
-      const rawQty = row.querySelector('.ing-qty').value;
-      const unit = row.querySelector('.ing-unit').value.trim();
-      const notes = row.querySelector('.ing-notes').value.trim();
+    let currentIngSection = null;
 
-      if (name) {
-        ingredients.push({
-          name,
-          quantity: rawQty ? parseFloat(rawQty) : null,
-          unit: unit || null,
-          notes: notes || null,
-          position: idx
-        });
+    Array.from(ingList.children).forEach((child) => {
+      if (child.classList.contains('ing-section-divider')) {
+        const secInput = child.querySelector('.ing-section-name');
+        currentIngSection = secInput ? secInput.value.trim() || null : null;
+      } else if (child.classList.contains('ingredient-form-row')) {
+        const name = child.querySelector('.ing-name').value.trim();
+        const rawQty = child.querySelector('.ing-qty').value;
+        const unit = child.querySelector('.ing-unit').value.trim();
+        const notes = child.querySelector('.ing-notes').value.trim();
+
+        if (name) {
+          ingredients.push({
+            section: currentIngSection,
+            name,
+            quantity: rawQty ? parseFloat(rawQty) : null,
+            unit: unit || null,
+            notes: notes || null,
+            position: ingredients.length
+          });
+        }
       }
     });
 
-    // Collect Steps
-    const stepRows = document.querySelectorAll('.step-form-row');
+    // Collect Steps with section headers
+    const stepList = document.getElementById('form-steps-list');
     const steps = [];
-    stepRows.forEach((row, idx) => {
-      const instruction = row.querySelector('.step-instruction').value.trim();
-      const rawTimer = row.querySelector('.step-timer').value;
+    let currentStepSection = null;
 
-      if (instruction) {
-        steps.push({
-          step_number: idx + 1,
-          instruction,
-          timer_seconds: rawTimer ? parseInt(rawTimer, 10) * 60 : 0
-        });
+    Array.from(stepList.children).forEach((child) => {
+      if (child.classList.contains('step-section-divider')) {
+        const secInput = child.querySelector('.step-section-name');
+        currentStepSection = secInput ? secInput.value.trim() || null : null;
+      } else if (child.classList.contains('step-form-row')) {
+        const instruction = child.querySelector('.step-instruction').value.trim();
+        const rawTimer = child.querySelector('.step-timer').value;
+
+        if (instruction) {
+          steps.push({
+            section: currentStepSection,
+            step_number: steps.length + 1,
+            instruction,
+            timer_seconds: rawTimer ? parseInt(rawTimer, 10) * 60 : 0
+          });
+        }
       }
     });
 
@@ -310,26 +421,9 @@ export const RecipeFormComponent = {
         document.getElementById('form-tags').value = refined.tags.join(', ');
       }
 
-      // Populate ingredients
-      const ingList = document.getElementById('form-ingredients-list');
-      ingList.innerHTML = '';
-      if (refined.ingredients && refined.ingredients.length > 0) {
-        refined.ingredients.forEach(i => this.appendIngredientRow(i));
-      } else {
-        this.appendIngredientRow();
-      }
-
-      // Populate steps
-      const stepList = document.getElementById('form-steps-list');
-      stepList.innerHTML = '';
-      if (refined.steps && refined.steps.length > 0) {
-        refined.steps.forEach(s => this.appendStepRow({
-          instruction: s.instruction,
-          timerMinutes: s.timer_seconds ? Math.round(s.timer_seconds / 60) : ''
-        }));
-      } else {
-        this.appendStepRow();
-      }
+      // Populate ingredients & steps
+      this.populateIngredientsList(refined.ingredients);
+      this.populateStepsList(refined.steps);
 
       this.showToast('✨ Recette restructurée et traduite avec succès par Gemini !', 'success');
     } catch (e) {
@@ -370,26 +464,9 @@ export const RecipeFormComponent = {
         document.getElementById('form-tags').value = data.tags.join(', ');
       }
 
-      // Populate ingredients
-      const ingList = document.getElementById('form-ingredients-list');
-      ingList.innerHTML = '';
-      if (data.ingredients && data.ingredients.length > 0) {
-        data.ingredients.forEach(i => this.appendIngredientRow(i));
-      } else {
-        this.appendIngredientRow();
-      }
-
-      // Populate steps
-      const stepList = document.getElementById('form-steps-list');
-      stepList.innerHTML = '';
-      if (data.steps && data.steps.length > 0) {
-        data.steps.forEach(s => this.appendStepRow({
-          instruction: s.instruction,
-          timerMinutes: s.timer_seconds ? Math.round(s.timer_seconds / 60) : ''
-        }));
-      } else {
-        this.appendStepRow();
-      }
+      // Populate ingredients & steps
+      this.populateIngredientsList(data.ingredients);
+      this.populateStepsList(data.steps);
 
       this.showToast('Recette importée ! Vous pouvez cliquer sur "✨ Optimiser avec l\'IA" pour la découper ou la traduire.', 'success');
       this.urlInput.value = '';

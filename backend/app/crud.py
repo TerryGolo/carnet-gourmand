@@ -84,6 +84,7 @@ def create_recipe(db: Session, recipe_in: schemas.RecipeCreate) -> models.Recipe
     # Add ingredients
     for idx, ing in enumerate(recipe_in.ingredients):
         db_ingredient = models.Ingredient(
+            section=ing.section,
             quantity=ing.quantity,
             unit=ing.unit,
             name=ing.name,
@@ -95,6 +96,7 @@ def create_recipe(db: Session, recipe_in: schemas.RecipeCreate) -> models.Recipe
     # Add steps
     for idx, stp in enumerate(recipe_in.steps):
         db_step = models.Step(
+            section=stp.section,
             step_number=stp.step_number if stp.step_number else (idx + 1),
             instruction=stp.instruction,
             timer_seconds=stp.timer_seconds or 0
@@ -134,6 +136,7 @@ def update_recipe(db: Session, recipe_id: int, recipe_update: schemas.RecipeUpda
         db_recipe.ingredients.clear()
         for idx, ing in enumerate(recipe_update.ingredients):
             db_ingredient = models.Ingredient(
+                section=ing.section,
                 quantity=ing.quantity,
                 unit=ing.unit,
                 name=ing.name,
@@ -147,6 +150,7 @@ def update_recipe(db: Session, recipe_id: int, recipe_update: schemas.RecipeUpda
         db_recipe.steps.clear()
         for idx, stp in enumerate(recipe_update.steps):
             db_step = models.Step(
+                section=stp.section,
                 step_number=stp.step_number if stp.step_number else (idx + 1),
                 instruction=stp.instruction,
                 timer_seconds=stp.timer_seconds or 0

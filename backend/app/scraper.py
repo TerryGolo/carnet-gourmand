@@ -105,11 +105,25 @@ def detect_timer_seconds(instruction_text: str) -> int:
     return 0
 
 
-def parse_ingredient_line(line: str) -> schemas.IngredientCreate:
-    """Intelligently splits a raw ingredient string into quantity, unit, name, and notes"""
+def is_section_header(line: str) -> Optional[str]:
+    """Detects if a string is likely a section heading rather than an ingredient or step instruction"""
+    text = line.strip()
+    # e.g. "Pour la sauce :", "Sauce :", "=== Marinade ===", "Pour le poulet mariné :"
+    m = re.match(r'^(?:pour\s+(?:la|le|les|l\')\s+)?([A-Za-zÀ-ÿ0-9\s\'\-]{2,50})\s*:\s*$', text, re.IGNORECASE)
+    if m:
+        return m.group(1).strip().capitalize()
+    if text.startswith(("===", "---", "###")) and text.endswith(("===", "---", "###")):
+        clean = text.strip("=-# ")
+        if 2 <= len(clean) <= 50:
+            return clean.capitalize()
+    return None
+
+
+def parse_ingredient_line(line: str, section: Optional[str] = None) -> schemas.IngredientCreate:
+    """Intelligently splits a raw ingredient string into quantity, unit, name, notes, and section"""
     clean = re.sub(r'\s+', ' ', line).strip()
     if not clean:
-        return schemas.IngredientCreate(name="Ingrédient", quantity=None, unit=None, notes=None)
+        return schemas.IngredientCreate(section=section, name="Ingrédient", quantity=None, unit=None, notes=None)
 
     # Fractions support: ½, ⅓, ¼, ¾, 1/2, 3/4
     fraction_map = {"½": 0.5, "⅓": 0.33, "¼": 0.25, "¾": 0.75, "⅔": 0.67, "⅛": 0.125}
@@ -173,6 +187,7 @@ def parse_ingredient_line(line: str) -> schemas.IngredientCreate:
         name = clean
 
     return schemas.IngredientCreate(
+        section=section,
         quantity=qty,
         unit=unit,
         name=name.capitalize() if name else "Ingrédient",
@@ -246,42 +261,65 @@ def extract_from_json_ld(soup: BeautifulSoup, source_url: str) -> Optional[schem
                     # Ingredients
                     ingredients = []
                     raw_ings = item.get("recipeIngredient") or []
+                    current_ing_section = None
                     for ing_line in raw_ings:
                         if isinstance(ing_line, str) and ing_line.strip():
-                            ingredients.append(parse_ingredient_line(ing_line))
+                            sec_hdr = is_section_header(ing_line)
+                            if sec_hdr and len(ing_line.split()) <= 5:
+                                current_ing_section = sec_hdr
+                                continue
+                            ingredients.append(parse_ingredient_line(ing_line, section=current_ing_section))
 
                     # Instructions / Steps
                     steps = []
                     raw_steps = item.get("recipeInstructions") or []
                     step_num = 1
+                    current_step_section = None
 
-                    if isinstance(raw_steps, str):
-                        for s in raw_steps.split("\n"):
-                            if s.strip():
+                    def parse_instruction_node(node, inherited_section=None):
+                        nonlocal step_num, current_step_section
+                        if isinstance(node, str):
+                            for s in node.split("\n"):
+                                s = s.strip()
+                                if not s:
+                                    continue
+                                sec_hdr = is_section_header(s)
+                                if sec_hdr and len(s.split()) <= 5:
+                                    current_step_section = sec_hdr
+                                    continue
                                 steps.append(schemas.StepCreate(
+                                    section=inherited_section or current_step_section,
                                     step_number=step_num,
-                                    instruction=s.strip(),
+                                    instruction=s,
                                     timer_seconds=detect_timer_seconds(s)
                                 ))
                                 step_num += 1
-                    elif isinstance(raw_steps, list):
-                        for st in raw_steps:
-                            if isinstance(st, str) and st.strip():
-                                steps.append(schemas.StepCreate(
-                                    step_number=step_num,
-                                    instruction=st.strip(),
-                                    timer_seconds=detect_timer_seconds(st)
-                                ))
-                                step_num += 1
-                            elif isinstance(st, dict):
-                                text = st.get("text") or st.get("name") or ""
+                        elif isinstance(node, dict):
+                            node_type = node.get("@type", "")
+                            if node_type == "HowToSection":
+                                sec_name = node.get("name") or "Section"
+                                sub_items = node.get("itemListElement") or []
+                                for sub in sub_items:
+                                    parse_instruction_node(sub, inherited_section=sec_name)
+                            else:
+                                text = node.get("text") or node.get("name") or ""
                                 if text.strip():
-                                    steps.append(schemas.StepCreate(
-                                        step_number=step_num,
-                                        instruction=text.strip(),
-                                        timer_seconds=detect_timer_seconds(text)
-                                    ))
-                                    step_num += 1
+                                    sec_hdr = is_section_header(text)
+                                    if sec_hdr and len(text.split()) <= 5:
+                                        current_step_section = sec_hdr
+                                    else:
+                                        steps.append(schemas.StepCreate(
+                                            section=inherited_section or current_step_section,
+                                            step_number=step_num,
+                                            instruction=text.strip(),
+                                            timer_seconds=detect_timer_seconds(text)
+                                        ))
+                                        step_num += 1
+                        elif isinstance(node, list):
+                            for sub in node:
+                                parse_instruction_node(sub, inherited_section=inherited_section)
+
+                    parse_instruction_node(raw_steps)
 
                     # Tags / Keywords
                     tags = []
@@ -335,8 +373,29 @@ def scrape_recipe_url(url: str) -> schemas.RecipeImportPreview:
         cook_time = max(0, total_time - prep_time)
         category = scraper.category() or "Plat"
 
-        raw_ings = scraper.ingredients()
-        ingredients = [parse_ingredient_line(i) for i in raw_ings if i.strip()]
+        # Check ingredient groups if supported
+        ingredients = []
+        try:
+            ing_groups = scraper.ingredient_groups()
+            if ing_groups and len(ing_groups) > 1:
+                for grp in ing_groups:
+                    grp_purpose = grp.purpose if hasattr(grp, 'purpose') else getattr(grp, 'name', None)
+                    for ing_str in (grp.ingredients if hasattr(grp, 'ingredients') else []):
+                        if ing_str.strip():
+                            ingredients.append(parse_ingredient_line(ing_str, section=grp_purpose))
+        except Exception:
+            ingredients = []
+
+        if not ingredients:
+            raw_ings = scraper.ingredients()
+            current_sec = None
+            for i in raw_ings:
+                if i.strip():
+                    sec_hdr = is_section_header(i)
+                    if sec_hdr and len(i.split()) <= 5:
+                        current_sec = sec_hdr
+                        continue
+                    ingredients.append(parse_ingredient_line(i, section=current_sec))
 
         raw_inst = scraper.instructions()
         steps = []
@@ -345,12 +404,20 @@ def scrape_recipe_url(url: str) -> schemas.RecipeImportPreview:
         else:
             inst_lines = list(raw_inst)
 
-        for idx, inst in enumerate(inst_lines):
+        current_step_sec = None
+        step_idx = 1
+        for inst in inst_lines:
+            sec_hdr = is_section_header(inst)
+            if sec_hdr and len(inst.split()) <= 5:
+                current_step_sec = sec_hdr
+                continue
             steps.append(schemas.StepCreate(
-                step_number=idx + 1,
+                section=current_step_sec,
+                step_number=step_idx,
                 instruction=inst,
                 timer_seconds=detect_timer_seconds(inst)
             ))
+            step_idx += 1
 
         return schemas.RecipeImportPreview(
             title=title or "Recette importée",

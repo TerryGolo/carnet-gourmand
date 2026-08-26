@@ -196,6 +196,7 @@ async def ai_refine_recipe(
         "tags": [t.name for t in db_recipe.tags],
         "ingredients": [
             {
+                "section": i.section,
                 "quantity": i.quantity,
                 "unit": i.unit,
                 "name": i.name,
@@ -206,6 +207,7 @@ async def ai_refine_recipe(
         ],
         "steps": [
             {
+                "section": s.section,
                 "step_number": s.step_number,
                 "instruction": s.instruction,
                 "timer_seconds": s.timer_seconds
