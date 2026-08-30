@@ -3033,6 +3033,159 @@ img {
   }
 }
 
+/* ==================== NETWORK & OFFLINE SYNC STATUS ==================== */
 
+.network-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid transparent;
+  background: var(--bg-card);
+}
 
+.network-status-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
 
+.network-status-chip:active {
+  transform: translateY(0);
+}
+
+.network-status-chip.online {
+  background-color: #DCFCE7;
+  color: #15803D;
+  border-color: #BBF7D0;
+}
+
+.network-status-chip.offline {
+  background-color: #FEF3C7;
+  color: #B45309;
+  border-color: #FDE68A;
+}
+
+.network-status-chip.pending {
+  background-color: #EFF6FF;
+  color: #1D4ED8;
+  border-color: #BFDBFE;
+}
+
+.network-status-chip.syncing {
+  background-color: #F3E8FF;
+  color: #7E22CE;
+  border-color: #E9D5FF;
+}
+
+.network-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.network-status-chip.online .network-dot {
+  background-color: #16A34A;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.25);
+}
+
+.network-status-chip.offline .network-dot {
+  background-color: #D97706;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.25);
+}
+
+.network-status-chip.pending .network-dot {
+  background-color: #2563EB;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
+}
+
+.spinning {
+  display: inline-block;
+  animation: carnetSpin 1.2s cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite;
+}
+
+@keyframes carnetSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Immersive Network Badge */
+.immersive-network-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.immersive-network-badge.online {
+  background: rgba(220, 252, 231, 0.15);
+  color: #86EFAC;
+  border: 1px solid rgba(134, 239, 172, 0.3);
+}
+
+.immersive-network-badge.offline {
+  background: rgba(254, 243, 199, 0.2);
+  color: #FDE047;
+  border: 1px solid rgba(253, 224, 71, 0.4);
+}
+
+.immersive-network-badge.pending {
+  background: rgba(239, 246, 255, 0.2);
+  color: #93C5FD;
+  border: 1px solid rgba(147, 197, 253, 0.4);
+}
+
+.immersive-network-badge.syncing {
+  background: rgba(243, 232, 255, 0.2);
+  color: #D8B4FE;
+  border: 1px solid rgba(216, 180, 254, 0.4);
+}
+
+.immersive-network-badge .net-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.immersive-network-badge.online .net-dot {
+  background-color: #4ADE80;
+  box-shadow: 0 0 6px rgba(74, 222, 128, 0.6);
+}
+
+.immersive-network-badge.offline .net-dot {
+  background-color: #FACC15;
+  box-shadow: 0 0 6px rgba(250, 204, 21, 0.6);
+}
+
+.immersive-network-badge.pending .net-dot {
+  background-color: #60A5FA;
+  box-shadow: 0 0 6px rgba(96, 165, 250, 0.6);
+}
+
+@media (max-width: 640px) {
+  .network-status-chip {
+    padding: 5px 8px;
+    font-size: 0.75rem;
+  }
+  .network-status-chip .network-text {
+    max-width: 80px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .immersive-network-badge {
+    padding: 3px 6px;
+    font-size: 0.7rem;
+  }
+}

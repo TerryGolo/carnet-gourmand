@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#C85A32">
   <meta name="description" content="Carnet Gourmand - Vos recettes de cuisine personnelles, importées et optimisées pour la cuisine au quotidien.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Carnet Gourmand">
+
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+  <link rel="apple-touch-icon" href="/assets/icon.svg">
   
   <title>Carnet Gourmand 🍳 - Vos Recettes Maison</title>
 
@@ -14,8 +22,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="/css/style.css?v=2.6">
-  <link rel="stylesheet" href="/css/cooking-mode.css?v=2.6">
+  <link rel="stylesheet" href="/css/style.css?v=2.8">
+  <link rel="stylesheet" href="/css/cooking-mode.css?v=2.8">
 </head>
 <body>
 
@@ -44,6 +52,12 @@
       </nav>
 
       <div class="header-actions">
+        <!-- Network & Offline Sync Status Chip -->
+        <button id="btn-network-status" class="network-status-chip online" title="État de la connexion et synchronisation (Cliquez pour forcer la synchronisation)">
+          <span class="network-dot"></span>
+          <span class="network-text">En ligne</span>
+        </button>
+
         <button id="btn-header-ai-settings" class="btn btn-secondary btn-header-ai" title="Assistant IA Gemini">
           <span class="ai-sparkle-icon">✨</span>
           <span>Assistant IA</span>
@@ -510,6 +524,11 @@
         </div>
 
         <div class="immersive-top-right">
+          <div class="immersive-network-badge online" id="immersive-network-badge" title="État de la connexion et synchronisation">
+            <span class="net-dot"></span>
+            <span class="net-text">En ligne</span>
+          </div>
+
           <div class="immersive-wakelock-badge" id="immersive-wakelock-badge" title="Maintien de l'écran actif">
             <span class="pulse-dot"></span>
             <span class="badge-text">Écran actif</span>
@@ -809,6 +828,6 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- Main Script Module -->
-  <script type="module" src="/js/app.js?v=2.6"></script>
+  <script type="module" src="/js/app.js?v=2.8"></script>
 </body>
 </html>

@@ -3,11 +3,111 @@
  */
 
 import { API } from './api.js';
+import { syncManager } from './sync-manager.js';
 import { RecipesComponent } from './recipes.js';
 import { RecipeDetailComponent } from './recipe-detail.js';
 import { RecipeFormComponent } from './recipe-form.js';
 import { CookingModeComponent } from './cooking-mode.js';
 import { GroceryComponent } from './grocery.js';
+
+// Network & Offline Status Controller
+const NetworkStatusUI = {
+  headerBtn: null,
+  immersiveBadge: null,
+
+  init() {
+    this.headerBtn = document.getElementById('btn-network-status');
+    this.immersiveBadge = document.getElementById('immersive-network-badge');
+
+    if (this.headerBtn) {
+      this.headerBtn.addEventListener('click', async () => {
+        showToast('Vérification de la connexion et synchronisation...', 'info');
+        const online = await syncManager.checkConnectivity();
+        if (online) {
+          await syncManager.syncPendingActions();
+          showToast('Données synchronisées avec succès !', 'success');
+        } else {
+          showToast('Toujours hors-ligne. Les modifications sont conservées en local.', 'warning');
+        }
+      });
+    }
+
+    // Subscribe to syncManager changes
+    syncManager.subscribe((state) => {
+      this.updateState(state);
+    });
+  },
+
+  updateState({ isOnline, syncInProgress, pendingCount }) {
+    // 1. Header Chip Update
+    if (this.headerBtn) {
+      this.headerBtn.className = 'network-status-chip';
+      
+      if (syncInProgress) {
+        this.headerBtn.classList.add('syncing');
+        this.headerBtn.innerHTML = `
+          <span class="network-dot spinning">🔄</span>
+          <span class="network-text">Synchronisation...</span>
+        `;
+        this.headerBtn.title = 'Synchronisation des modifications avec le serveur...';
+      } else if (!isOnline) {
+        this.headerBtn.classList.add('offline');
+        const countText = pendingCount > 0 ? ` (${pendingCount})` : '';
+        this.headerBtn.innerHTML = `
+          <span class="network-dot"></span>
+          <span class="network-text">Hors-ligne${countText}</span>
+        `;
+        this.headerBtn.title = `Mode hors-ligne actif. ${pendingCount} action(s) sauvegardée(s) en local. Cliquez pour réessayer.`;
+      } else if (pendingCount > 0) {
+        this.headerBtn.classList.add('pending');
+        this.headerBtn.innerHTML = `
+          <span class="network-dot"></span>
+          <span class="network-text">${pendingCount} en attente</span>
+        `;
+        this.headerBtn.title = `${pendingCount} action(s) en attente de synchronisation. Cliquez pour synchroniser.`;
+      } else {
+        this.headerBtn.classList.add('online');
+        this.headerBtn.innerHTML = `
+          <span class="network-dot"></span>
+          <span class="network-text">En ligne</span>
+        `;
+        this.headerBtn.title = 'Connecté au serveur. Tout est synchronisé.';
+      }
+    }
+
+    // 2. Immersive Badge Update
+    if (this.immersiveBadge) {
+      this.immersiveBadge.className = 'immersive-network-badge';
+
+      if (syncInProgress) {
+        this.immersiveBadge.classList.add('syncing');
+        this.immersiveBadge.innerHTML = `
+          <span class="net-dot spinning">🔄</span>
+          <span class="net-text">Sync...</span>
+        `;
+      } else if (!isOnline) {
+        this.immersiveBadge.classList.add('offline');
+        const countText = pendingCount > 0 ? ` (${pendingCount})` : '';
+        this.immersiveBadge.innerHTML = `
+          <span class="net-dot"></span>
+          <span class="net-text">Hors-ligne${countText}</span>
+        `;
+      } else if (pendingCount > 0) {
+        this.immersiveBadge.classList.add('pending');
+        this.immersiveBadge.innerHTML = `
+          <span class="net-dot"></span>
+          <span class="net-text">${pendingCount} en attente</span>
+        `;
+      } else {
+        this.immersiveBadge.classList.add('online');
+        this.immersiveBadge.innerHTML = `
+          <span class="net-dot"></span>
+          <span class="net-text">En ligne</span>
+        `;
+      }
+    }
+  }
+};
 
 // Toast Notification Manager
 function showToast(message, type = 'success') {
@@ -381,7 +481,22 @@ function initApp() {
     });
   }
 
-  // 3. Initialize Router
+  // 3. Initialize Offline Sync & Network Status Controller
+  syncManager.init();
+  NetworkStatusUI.init();
+
+  // 4. Register Progressive Web App Service Worker
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').then((reg) => {
+        console.log('[PWA] Service Worker actif (scope:', reg.scope, ')');
+      }).catch((err) => {
+        console.warn('[PWA] Enregistrement Service Worker échoué:', err);
+      });
+    });
+  }
+
+  // 5. Initialize Router
   Router.init();
 }
 

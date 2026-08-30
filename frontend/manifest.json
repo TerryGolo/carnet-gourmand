@@ -1,0 +1,19 @@
+{
+  "name": "Carnet Gourmand - Recettes & Épicerie",
+  "short_name": "CarnetGourmand",
+  "description": "Vos recettes maison et votre liste d'épicerie intelligente, utilisables 100% hors-ligne.",
+  "start_url": "/epicerie",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FDFBF7",
+  "theme_color": "#C85A32",
+  "icons": [
+    {
+      "src": "/assets/icon.svg",
+      "sizes": "192x192 512x512 any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

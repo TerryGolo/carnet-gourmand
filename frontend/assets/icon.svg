@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DE6E43" />
+      <stop offset="100%" stop-color="#A84320" />
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000000" flood-opacity="0.18" />
+    </filter>
+  </defs>
+
+  <!-- Background rounded squircle -->
+  <rect width="512" height="512" rx="112" fill="url(#brandGrad)" />
+
+  <!-- Inner subtle decorative plate circle -->
+  <circle cx="256" cy="256" r="190" fill="none" stroke="#FFFFFF" stroke-opacity="0.15" stroke-width="6" />
+
+  <!-- Stylized Gourmet Pan & Cloche Icon -->
+  <g filter="url(#dropShadow)">
+    <!-- Pan handle -->
+    <path d="M120 280 L60 280 A 16 16 0 0 1 44 264 L44 248 A 16 16 0 0 1 60 232 L120 232 Z" fill="#FFFFFF" opacity="0.95" />
+    
+    <!-- Pan base -->
+    <path d="M110 240 L402 240 C 402 330 335 380 256 380 C 177 380 110 330 110 240 Z" fill="#FFFFFF" />
+    
+    <!-- Food Sparkles / Steam -->
+    <path d="M220 180 Q210 140 230 110" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" opacity="0.9" />
+    <path d="M256 170 Q266 130 256 95" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" opacity="0.9" />
+    <path d="M292 180 Q310 140 285 110" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" opacity="0.9" />
+
+    <!-- Fresh Basil Leaf Accent on food -->
+    <path d="M256 240 C280 210 320 220 320 240 C300 270 260 260 256 240 Z" fill="#4E8C5E" />
+    <path d="M256 240 C232 210 192 220 192 240 C212 270 252 260 256 240 Z" fill="#3D754B" />
+  </g>
+</svg>

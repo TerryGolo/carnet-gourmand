@@ -66,6 +66,11 @@ export const GroceryComponent = {
         this.loadItems();
       }
     });
+
+    // Recharger la liste quand la synchronisation automatique en arrière-plan termine
+    window.addEventListener('carnet-data-synced', () => {
+      this.loadData();
+    });
   },
 
   bindEvents() {
@@ -300,6 +305,7 @@ export const GroceryComponent = {
   async loadItems() {
     try {
       this.items = await API.getGroceryItems();
+      this.renderStoresNav();
       this.renderGroceryList();
       if (this.isImmersive) {
         this.renderImmersiveList();
@@ -550,7 +556,8 @@ export const GroceryComponent = {
   bindItemRowEvents() {
     const rows = document.querySelectorAll('.grocery-item-row');
     rows.forEach(row => {
-      const itemId = parseInt(row.getAttribute('data-item-id'), 10);
+      const rawId = row.getAttribute('data-item-id');
+      const itemId = (rawId && rawId.startsWith('temp_')) ? rawId : parseInt(rawId, 10);
       const checkBtn = row.querySelector('.btn-check-item');
       const deleteBtn = row.querySelector('.btn-delete-item');
       const editBtn = row.querySelector('.btn-edit-item');

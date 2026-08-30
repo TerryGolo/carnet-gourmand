@@ -499,6 +499,14 @@ if FRONTEND_DIR.exists():
     if (FRONTEND_DIR / "assets").exists():
         app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIR / "assets")), name="assets")
 
+    @app.get("/manifest.json")
+    def serve_manifest():
+        return FileResponse(FRONTEND_DIR / "manifest.json", media_type="application/manifest+json")
+
+    @app.get("/sw.js")
+    def serve_sw():
+        return FileResponse(FRONTEND_DIR / "sw.js", media_type="application/javascript")
+
     @app.get("/")
     def serve_index():
         return FileResponse(FRONTEND_DIR / "index.html")

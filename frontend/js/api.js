@@ -1,6 +1,9 @@
 /**
- * Carnet Gourmand - API Client Module
+ * Carnet Gourmand - API Client Module & Offline Resilience
+ * Intègre le SyncManager pour un fonctionnement 100% hors-ligne (Costco Mode) et mise en cache IndexedDB.
  */
+
+import { syncManager } from './sync-manager.js';
 
 export const API = {
   // Local storage key for Gemini / GCP token
@@ -25,6 +28,8 @@ export const API = {
     return headers;
   },
 
+  // ==================== RECIPES API (WITH OFFLINE CACHE) ====================
+
   async getRecipes(params = {}) {
     const query = new URLSearchParams();
     if (params.search) query.append('search', params.search);
@@ -34,15 +39,57 @@ export const API = {
     if (params.is_favorite !== undefined && params.is_favorite !== null) query.append('is_favorite', params.is_favorite);
     if (params.sort_by) query.append('sort_by', params.sort_by);
 
-    const res = await fetch(`/api/recipes?${query.toString()}`);
-    if (!res.ok) throw new Error('Erreur lors du chargement des recettes');
-    return res.json();
+    try {
+      const res = await fetch(`/api/recipes?${query.toString()}`);
+      if (res.ok) {
+        const recipes = await res.json();
+        setTimeout(() => {
+          syncManager.cacheServerRecipes(recipes).catch(() => {});
+        }, 0);
+        return recipes;
+      }
+    } catch (err) {
+      console.warn('[API] Réseau inaccessible, lecture du cache local des recettes:', err);
+    }
+
+    try {
+      let localRecipes = await syncManager.getLocalRecipes();
+      if (params.category && params.category !== 'Toutes') {
+        localRecipes = localRecipes.filter(r => r.category === params.category);
+      }
+      if (params.search) {
+        const q = params.search.toLowerCase();
+        localRecipes = localRecipes.filter(r => r.title.toLowerCase().includes(q) || (r.description && r.description.toLowerCase().includes(q)));
+      }
+      if (params.is_favorite) {
+        localRecipes = localRecipes.filter(r => r.is_favorite);
+      }
+      return localRecipes;
+    } catch {
+      return [];
+    }
   },
 
   async getRecipeById(id) {
-    const res = await fetch(`/api/recipes/${id}`);
-    if (!res.ok) throw new Error(`Recette #${id} introuvable`);
-    return res.json();
+    try {
+      const res = await fetch(`/api/recipes/${id}`);
+      if (res.ok) {
+        const recipe = await res.json();
+        setTimeout(() => {
+          syncManager.cacheRecipeDetail(recipe).catch(() => {});
+        }, 0);
+        return recipe;
+      }
+    } catch (err) {
+      console.warn(`[API] Réseau inaccessible, lecture de la recette #${id} depuis le cache local:`, err);
+    }
+
+    try {
+      const localRecipe = await syncManager.getLocalRecipeById(id);
+      if (localRecipe) return localRecipe;
+    } catch {}
+
+    throw new Error(`Recette #${id} introuvable en mode hors-ligne`);
   },
 
   async createRecipe(recipeData) {
@@ -55,7 +102,11 @@ export const API = {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || 'Erreur lors de la création de la recette');
     }
-    return res.json();
+    const created = await res.json();
+    setTimeout(() => {
+      syncManager.cacheRecipeDetail(created).catch(() => {});
+    }, 0);
+    return created;
   },
 
   async updateRecipe(id, recipeData) {
@@ -68,7 +119,11 @@ export const API = {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || 'Erreur lors de la mise à jour');
     }
-    return res.json();
+    const updated = await res.json();
+    setTimeout(() => {
+      syncManager.cacheRecipeDetail(updated).catch(() => {});
+    }, 0);
+    return updated;
   },
 
   async deleteRecipe(id) {
@@ -76,6 +131,9 @@ export const API = {
       method: 'DELETE'
     });
     if (!res.ok) throw new Error('Erreur lors de la suppression de la recette');
+    setTimeout(() => {
+      syncManager.dbDelete('recipes', parseInt(id, 10)).catch(() => {});
+    }, 0);
     return res.json();
   },
 
@@ -84,7 +142,17 @@ export const API = {
       method: 'POST'
     });
     if (!res.ok) throw new Error('Erreur lors du changement de favori');
-    return res.json();
+    const result = await res.json();
+    setTimeout(async () => {
+      try {
+        const cached = await syncManager.getLocalRecipeById(id);
+        if (cached) {
+          cached.is_favorite = result.is_favorite;
+          syncManager.cacheRecipeDetail(cached).catch(() => {});
+        }
+      } catch {}
+    }, 0);
+    return result;
   },
 
   async importRecipeFromUrl(url) {
@@ -155,23 +223,42 @@ export const API = {
   },
 
   async getCategories() {
-    const res = await fetch('/api/categories');
-    if (!res.ok) return [];
-    return res.json();
+    try {
+      const res = await fetch('/api/categories');
+      if (res.ok) return res.json();
+    } catch {}
+    return [];
   },
 
   async getTags() {
-    const res = await fetch('/api/tags');
-    if (!res.ok) return [];
-    return res.json();
+    try {
+      const res = await fetch('/api/tags');
+      if (res.ok) return res.json();
+    } catch {}
+    return [];
   },
 
-  // ==================== STORES API ====================
+  // ==================== STORES API (WITH OFFLINE CACHE) ====================
 
   async getStores() {
-    const res = await fetch('/api/stores');
-    if (!res.ok) throw new Error('Erreur lors du chargement des commerces');
-    return res.json();
+    try {
+      const res = await fetch('/api/stores');
+      if (res.ok) {
+        const stores = await res.json();
+        setTimeout(() => {
+          syncManager.cacheServerStores(stores).catch(() => {});
+        }, 0);
+        return stores;
+      }
+    } catch (err) {
+      console.warn('[API] Réseau inaccessible pour les commerces, lecture du cache local:', err);
+    }
+
+    try {
+      return await syncManager.getLocalStores();
+    } catch {
+      return [];
+    }
   },
 
   async createStore(storeData) {
@@ -184,7 +271,11 @@ export const API = {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || 'Erreur lors de la création du commerce');
     }
-    return res.json();
+    const created = await res.json();
+    setTimeout(() => {
+      syncManager.dbPut('stores', created).catch(() => {});
+    }, 0);
+    return created;
   },
 
   async updateStore(id, storeData) {
@@ -197,7 +288,11 @@ export const API = {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || 'Erreur lors de la mise à jour du commerce');
     }
-    return res.json();
+    const updated = await res.json();
+    setTimeout(() => {
+      syncManager.dbPut('stores', updated).catch(() => {});
+    }, 0);
+    return updated;
   },
 
   async deleteStore(id) {
@@ -205,95 +300,244 @@ export const API = {
       method: 'DELETE'
     });
     if (!res.ok) throw new Error('Erreur lors de la suppression du commerce');
+    setTimeout(() => {
+      syncManager.dbDelete('stores', parseInt(id, 10)).catch(() => {});
+    }, 0);
     return res.json();
   },
 
-  // ==================== GROCERY API ====================
+  // ==================== GROCERY API (OFFLINE-FIRST & SYNC) ====================
 
   async getGroceryItems(storeId = null, isChecked = null, category = null) {
-    const query = new URLSearchParams();
-    if (storeId !== null && storeId !== undefined) query.append('store_id', storeId);
-    if (isChecked !== null && isChecked !== undefined) query.append('is_checked', isChecked);
-    if (category) query.append('category', category);
+    try {
+      const query = new URLSearchParams();
+      if (storeId !== null && storeId !== undefined) query.append('store_id', storeId);
+      if (isChecked !== null && isChecked !== undefined) query.append('is_checked', isChecked);
+      if (category) query.append('category', category);
 
-    const res = await fetch(`/api/grocery?${query.toString()}`);
-    if (!res.ok) throw new Error("Erreur lors du chargement de la liste d'épicerie");
-    return res.json();
+      const res = await fetch(`/api/grocery?${query.toString()}`);
+      if (res.ok) {
+        const serverItems = await res.json();
+        // Mise en cache locale en arrière-plan sans bloquer
+        setTimeout(() => {
+          syncManager.cacheServerGroceryItems(serverItems).catch(() => {});
+        }, 0);
+
+        return serverItems;
+      }
+    } catch (err) {
+      console.warn('[API] Réseau inaccessible pour les articles d\'épicerie, utilisation d\'IndexedDB:', err);
+    }
+
+    // Fallback hors-ligne complet depuis IndexedDB
+    try {
+      return await syncManager.getLocalGroceryItems(storeId, isChecked, category);
+    } catch {
+      return [];
+    }
   },
 
   async createGroceryItem(itemData) {
-    const res = await fetch('/api/grocery', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(itemData)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || "Erreur lors de l'ajout de l'article");
+    if (navigator.onLine) {
+      try {
+        const res = await fetch('/api/grocery', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(itemData)
+        });
+        if (res.ok) {
+          const created = await res.json();
+          setTimeout(() => {
+            syncManager.dbPut('grocery_items', created).catch(() => {});
+          }, 0);
+          return created;
+        }
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || "Erreur lors de l'ajout de l'article");
+      } catch (err) {
+        if (!navigator.onLine || err.message === 'Failed to fetch' || err.name === 'TypeError') {
+          return syncManager.createGroceryItemOptimistic(itemData);
+        }
+        throw err;
+      }
     }
-    return res.json();
+
+    return syncManager.createGroceryItemOptimistic(itemData);
   },
 
   async bulkCreateGroceryItems(items, defaultStoreId = null) {
-    const res = await fetch('/api/grocery/bulk', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items, default_store_id: defaultStoreId })
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || "Erreur lors de l'ajout en lot des articles");
+    if (navigator.onLine) {
+      try {
+        const res = await fetch('/api/grocery/bulk', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items, default_store_id: defaultStoreId })
+        });
+        if (res.ok) {
+          const createdList = await res.json();
+          setTimeout(() => {
+            for (const item of createdList) {
+              syncManager.dbPut('grocery_items', item).catch(() => {});
+            }
+          }, 0);
+          return createdList;
+        }
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || "Erreur lors de l'ajout en lot");
+      } catch (err) {
+        if (!navigator.onLine || err.message === 'Failed to fetch' || err.name === 'TypeError') {
+          const createdList = [];
+          for (const it of items) {
+            const fullItem = { ...it, store_id: it.store_id || defaultStoreId };
+            const created = await syncManager.createGroceryItemOptimistic(fullItem);
+            createdList.push(created);
+          }
+          return createdList;
+        }
+        throw err;
+      }
     }
-    return res.json();
+
+    const createdList = [];
+    for (const it of items) {
+      const fullItem = { ...it, store_id: it.store_id || defaultStoreId };
+      const created = await syncManager.createGroceryItemOptimistic(fullItem);
+      createdList.push(created);
+    }
+    return createdList;
   },
 
   async updateGroceryItem(id, itemData) {
-    const res = await fetch(`/api/grocery/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(itemData)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || "Erreur lors de la mise à jour de l'article");
+    if (typeof id === 'string' && id.startsWith('temp_')) {
+      return syncManager.updateGroceryItemOptimistic(id, itemData);
     }
-    return res.json();
+
+    if (navigator.onLine) {
+      try {
+        const res = await fetch(`/api/grocery/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(itemData)
+        });
+        if (res.ok) {
+          const updated = await res.json();
+          setTimeout(() => {
+            syncManager.dbPut('grocery_items', updated).catch(() => {});
+          }, 0);
+          return updated;
+        }
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || "Erreur lors de la mise à jour");
+      } catch (err) {
+        if (!navigator.onLine || err.message === 'Failed to fetch' || err.name === 'TypeError') {
+          return syncManager.updateGroceryItemOptimistic(id, itemData);
+        }
+        throw err;
+      }
+    }
+
+    return syncManager.updateGroceryItemOptimistic(id, itemData);
   },
 
   async toggleGroceryItem(id) {
-    const res = await fetch(`/api/grocery/${id}/toggle`, {
-      method: 'POST'
-    });
-    if (!res.ok) throw new Error("Erreur lors du changement d'état");
-    return res.json();
+    if (typeof id === 'string' && id.startsWith('temp_')) {
+      return syncManager.toggleGroceryItemOptimistic(id);
+    }
+
+    if (navigator.onLine) {
+      try {
+        const res = await fetch(`/api/grocery/${id}/toggle`, {
+          method: 'POST'
+        });
+        if (res.ok) {
+          const updated = await res.json();
+          setTimeout(() => {
+            syncManager.dbPut('grocery_items', updated).catch(() => {});
+          }, 0);
+          return updated;
+        }
+      } catch (err) {
+        if (!navigator.onLine || err.message === 'Failed to fetch' || err.name === 'TypeError') {
+          return syncManager.toggleGroceryItemOptimistic(id);
+        }
+      }
+    }
+
+    return syncManager.toggleGroceryItemOptimistic(id);
   },
 
   async deleteGroceryItem(id) {
-    const res = await fetch(`/api/grocery/${id}`, {
-      method: 'DELETE'
-    });
-    if (!res.ok) throw new Error("Erreur lors de la suppression de l'article");
-    return res.json();
+    if (typeof id === 'string' && id.startsWith('temp_')) {
+      return syncManager.deleteGroceryItemOptimistic(id);
+    }
+
+    if (navigator.onLine) {
+      try {
+        const res = await fetch(`/api/grocery/${id}`, {
+          method: 'DELETE'
+        });
+        if (res.ok) {
+          setTimeout(() => {
+            syncManager.dbDelete('grocery_items', id).catch(() => {});
+          }, 0);
+          return res.json();
+        }
+      } catch (err) {
+        if (!navigator.onLine || err.message === 'Failed to fetch' || err.name === 'TypeError') {
+          return syncManager.deleteGroceryItemOptimistic(id);
+        }
+      }
+    }
+
+    return syncManager.deleteGroceryItemOptimistic(id);
   },
 
   async clearCheckedGroceryItems(storeId = null) {
-    const query = new URLSearchParams();
-    if (storeId !== null && storeId !== undefined) query.append('store_id', storeId);
-    const res = await fetch(`/api/grocery-clear-checked?${query.toString()}`, {
-      method: 'DELETE'
-    });
-    if (!res.ok) throw new Error('Erreur lors du nettoyage des articles achetés');
-    return res.json();
+    if (navigator.onLine) {
+      try {
+        const query = new URLSearchParams();
+        if (storeId !== null && storeId !== undefined) query.append('store_id', storeId);
+        const res = await fetch(`/api/grocery-clear-checked?${query.toString()}`, {
+          method: 'DELETE'
+        });
+        if (res.ok) {
+          setTimeout(() => {
+            syncManager.clearCheckedGroceryItemsOptimistic(storeId).catch(() => {});
+          }, 0);
+          return res.json();
+        }
+      } catch (err) {
+        if (!navigator.onLine || err.message === 'Failed to fetch' || err.name === 'TypeError') {
+          return syncManager.clearCheckedGroceryItemsOptimistic(storeId);
+        }
+      }
+    }
+
+    return syncManager.clearCheckedGroceryItemsOptimistic(storeId);
   },
 
   async uncheckAllGroceryItems(storeId = null) {
-    const query = new URLSearchParams();
-    if (storeId !== null && storeId !== undefined) query.append('store_id', storeId);
-    const res = await fetch(`/api/grocery-uncheck-all?${query.toString()}`, {
-      method: 'POST'
-    });
-    if (!res.ok) throw new Error('Erreur lors de la réinitialisation');
-    return res.json();
+    if (navigator.onLine) {
+      try {
+        const query = new URLSearchParams();
+        if (storeId !== null && storeId !== undefined) query.append('store_id', storeId);
+        const res = await fetch(`/api/grocery-uncheck-all?${query.toString()}`, {
+          method: 'POST'
+        });
+        if (res.ok) {
+          setTimeout(() => {
+            syncManager.uncheckAllGroceryItemsOptimistic(storeId).catch(() => {});
+          }, 0);
+          return res.json();
+        }
+      } catch (err) {
+        if (!navigator.onLine || err.message === 'Failed to fetch' || err.name === 'TypeError') {
+          return syncManager.uncheckAllGroceryItemsOptimistic(storeId);
+        }
+      }
+    }
+
+    return syncManager.uncheckAllGroceryItemsOptimistic(storeId);
   },
 
   // ==================== BARCODE / QR SCANNER API ====================
@@ -304,4 +548,3 @@ export const API = {
     return res.json();
   }
 };
-
