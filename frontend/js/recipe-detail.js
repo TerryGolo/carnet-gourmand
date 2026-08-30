@@ -235,6 +235,14 @@ export const RecipeDetailComponent = {
                 ${this.renderIngredientsList()}
               </div>
 
+              <!-- Button to transfer ingredients to standalone grocery list -->
+              <div class="recipe-grocery-transfer-box" style="margin-top: 1rem;">
+                <button type="button" class="btn btn-secondary btn-block" id="btn-add-recipe-to-grocery" style="display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600;">
+                  <span>🛒</span>
+                  <span>Ajouter les ingrédients à l'épicerie</span>
+                </button>
+              </div>
+
               ${r.notes ? `
                 <div class="chef-notes-box">
                   <div class="chef-notes-title">
@@ -496,7 +504,173 @@ export const RecipeDetailComponent = {
         window.print();
       });
     }
+
+    // Transfer Ingredients to Grocery List
+    const btnToGrocery = document.getElementById('btn-add-recipe-to-grocery');
+    if (btnToGrocery) {
+      btnToGrocery.addEventListener('click', () => {
+        this.openRecipeToGroceryModal();
+      });
+    }
   },
+
+  async openRecipeToGroceryModal() {
+    const modal = document.getElementById('recipe-to-grocery-modal-overlay');
+    if (!modal || !this.currentRecipe) return;
+
+    const r = this.currentRecipe;
+    const recipeNameElem = document.getElementById('transfer-recipe-name');
+    const storeSelect = document.getElementById('transfer-store-select');
+    const ingredientsList = document.getElementById('transfer-ingredients-list');
+    const countBadge = document.getElementById('transfer-selected-count');
+    const toggleAllBtn = document.getElementById('btn-transfer-toggle-all');
+    const cancelBtn = document.getElementById('btn-cancel-transfer');
+    const closeBtn = document.getElementById('btn-close-recipe-to-grocery');
+    const confirmBtn = document.getElementById('btn-confirm-transfer');
+
+    if (recipeNameElem) {
+      recipeNameElem.textContent = `Recette : "${r.title}" (${this.currentServings} portions)`;
+    }
+
+    // Populate stores in select
+    try {
+      const stores = await API.getStores();
+      if (storeSelect) {
+        let optionsHtml = `<option value="">Sans magasin spécifique</option>`;
+        for (const s of stores) {
+          optionsHtml += `<option value="${s.id}">${s.icon || '🛒'} ${s.name}</option>`;
+        }
+        storeSelect.innerHTML = optionsHtml;
+      }
+    } catch {
+      // Stores loading fallback
+    }
+
+    // Calculate scaled ingredients
+    const ratio = this.currentServings / (r.base_servings || 4);
+    const scaledIngredients = (r.ingredients || []).map((ing, idx) => {
+      let scaledQty = null;
+      if (ing.quantity !== null && ing.quantity !== undefined) {
+        scaledQty = Math.round(ing.quantity * ratio * 100) / 100;
+      }
+      return {
+        id: idx,
+        name: ing.name,
+        quantity: scaledQty,
+        unit: ing.unit,
+        notes: ing.notes
+      };
+    });
+
+    if (ingredientsList) {
+      if (scaledIngredients.length === 0) {
+        ingredientsList.innerHTML = `<p style="padding:1rem; color:var(--text-muted);">Aucun ingrédient dans cette recette.</p>`;
+      } else {
+        ingredientsList.innerHTML = scaledIngredients.map(ing => {
+          const qtyText = (ing.quantity !== null && ing.quantity !== undefined)
+            ? `<strong>${this.formatQuantity(ing.quantity)}${ing.unit ? ' ' + ing.unit : ''}</strong> - `
+            : '';
+          return `
+            <label class="transfer-ingredient-item">
+              <input type="checkbox" class="transfer-checkbox" data-idx="${ing.id}" checked>
+              <span class="transfer-item-text">${qtyText}${ing.name}${ing.notes ? ` <em>(${ing.notes})</em>` : ''}</span>
+            </label>
+          `;
+        }).join('');
+      }
+    }
+
+    const updateSelectedCount = () => {
+      const checkedBoxes = modal.querySelectorAll('.transfer-checkbox:checked');
+      if (countBadge) countBadge.textContent = checkedBoxes.length;
+    };
+
+    updateSelectedCount();
+
+    modal.querySelectorAll('.transfer-checkbox').forEach(cb => {
+      cb.onchange = updateSelectedCount;
+    });
+
+    if (toggleAllBtn) {
+      toggleAllBtn.onclick = () => {
+        const cbs = modal.querySelectorAll('.transfer-checkbox');
+        const anyUnchecked = Array.from(cbs).some(c => !c.checked);
+        cbs.forEach(c => { c.checked = anyUnchecked; });
+        updateSelectedCount();
+      };
+    }
+
+    const closeModal = () => {
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+    };
+
+    if (cancelBtn) cancelBtn.onclick = closeModal;
+    if (closeBtn) closeBtn.onclick = closeModal;
+    modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+
+    if (confirmBtn) {
+      confirmBtn.onclick = async () => {
+        const checkedBoxes = modal.querySelectorAll('.transfer-checkbox:checked');
+        if (checkedBoxes.length === 0) {
+          this.showToast('Veuillez sélectionner au moins un ingrédient', 'warning');
+          return;
+        }
+
+        const storeVal = storeSelect ? storeSelect.value : '';
+        const storeId = storeVal ? parseInt(storeVal, 10) : null;
+
+        const itemsToCreate = Array.from(checkedBoxes).map(cb => {
+          const idx = parseInt(cb.getAttribute('data-idx'), 10);
+          const ing = scaledIngredients[idx];
+          return {
+            name: ing.name,
+            quantity: ing.quantity,
+            unit: ing.unit,
+            category: this.guessDepartment(ing.name),
+            notes: `Recette : ${r.title}`,
+            store_id: storeId
+          };
+        });
+
+        try {
+          await API.bulkCreateGroceryItems(itemsToCreate, storeId);
+          closeModal();
+          this.showToast(`✓ ${itemsToCreate.length} ingrédient(s) ajouté(s) à votre liste d'épicerie !`, 'success');
+
+          // Update global grocery badge
+          const allGrocery = await API.getGroceryItems();
+          const uncheckedCount = allGrocery.filter(i => !i.is_checked).length;
+          const badge = document.getElementById('grocery-count-badge');
+          if (badge) {
+            badge.textContent = uncheckedCount;
+            badge.style.display = uncheckedCount > 0 ? 'inline-flex' : 'none';
+          }
+        } catch (err) {
+          this.showToast(err.message || "Erreur lors de l'ajout à l'épicerie", 'error');
+        }
+      };
+    }
+
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  },
+
+  guessDepartment(name) {
+    const lower = (name || '').toLowerCase();
+    const map = {
+      'Fruits & Légumes': ['pomme', 'poire', 'banane', 'avocat', 'tomate', 'salade', 'concombre', 'carotte', 'oignon', 'ail', 'patate', 'citron', 'orange', 'fraise', 'persil', 'coriandre', 'champignon', 'poivron', 'courgette', 'épinard'],
+      'Produits Laitiers': ['lait', 'beurre', 'fromage', 'yaourt', 'crème', 'parmesan', 'cheddar', 'mozzarella', 'gruyère', 'oeuf', 'œuf', 'ricotta', 'mascarpone'],
+      'Boucherie & Poissonnerie': ['poulet', 'boeuf', 'bœuf', 'porc', 'saumon', 'poisson', 'viande', 'steak', 'haché', 'jambon', 'bacon', 'dinde', 'thon', 'crevette'],
+      'Boulangerie': ['pain', 'baguette', 'croissant', 'brioche', 'pita', 'tortilla'],
+      'Épicerie & Condiments': ['riz', 'pâte', 'farine', 'sucre', 'sel', 'poivre', 'huile', 'vinaigre', 'sauce', 'moutarde', 'épice', 'chocolat', 'café', 'bouillon', 'vanille', 'levure']
+    };
+    for (const [dept, kws] of Object.entries(map)) {
+      if (kws.some(k => lower.includes(k))) return dept;
+    }
+    return 'Autre';
+  },
+
 
   async handleAIRefine() {
     console.log('🤖 [Carnet Gourmand] Lancement de l\'optimisation IA pour la recette:', this.currentRecipe);

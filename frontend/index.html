@@ -14,8 +14,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="/css/style.css">
-  <link rel="stylesheet" href="/css/cooking-mode.css">
+  <link rel="stylesheet" href="/css/style.css?v=2.6">
+  <link rel="stylesheet" href="/css/cooking-mode.css?v=2.6">
 </head>
 <body>
 
@@ -29,6 +29,19 @@
           <span class="brand-tagline">Cuisine Maison & Secrets Culinaires</span>
         </div>
       </a>
+
+      <!-- Navigation Tabs (Recettes / Épicerie) -->
+      <nav class="app-nav">
+        <button class="nav-tab active" id="nav-tab-recipes" title="Catalogue de recettes">
+          <span class="nav-tab-icon">📖</span>
+          <span class="nav-tab-label">Recettes</span>
+        </button>
+        <button class="nav-tab" id="nav-tab-grocery" title="Liste d'épicerie intelligente">
+          <span class="nav-tab-icon">🛒</span>
+          <span class="nav-tab-label">Épicerie</span>
+          <span class="nav-badge" id="grocery-count-badge" style="display: none;">0</span>
+        </button>
+      </nav>
 
       <div class="header-actions">
         <button id="btn-header-ai-settings" class="btn btn-secondary btn-header-ai" title="Assistant IA Gemini">
@@ -127,6 +140,104 @@
     <!-- STANDALONE FULL-PAGE RECIPE DETAIL VIEW -->
     <div id="recipe-detail-view" class="recipe-detail-view hidden">
       <!-- Injected dynamically by recipe-detail.js -->
+    </div>
+
+    <!-- ==================== GROCERY & SHOPPING VIEW ==================== -->
+    <div id="grocery-view" class="grocery-view hidden">
+      <!-- Top Bar & Controls -->
+      <section class="grocery-hero-section">
+        <div class="grocery-hero-top">
+          <div class="grocery-title-group">
+            <h1 class="grocery-page-title">🛒 Liste d'Épicerie</h1>
+            <p class="grocery-page-subtitle">Organisée par commerces et rayons pour faire vos courses l'esprit tranquille.</p>
+          </div>
+
+          <div class="grocery-toolbar-actions">
+            <button id="btn-start-immersive-grocery" class="btn btn-primary btn-immersive-trigger" title="Lancer le mode magasinage immersif plein écran">
+              <span>🛍️ Mode Plein Écran</span>
+            </button>
+
+            <button id="btn-grocery-wakelock" class="btn btn-secondary btn-wakelock-toggle" title="Garder l'écran allumé pendant les courses">
+              <span class="icon">💡</span>
+              <span>Écran allumé</span>
+            </button>
+
+            <button id="btn-copy-grocery" class="btn btn-secondary" title="Copier la liste au format texte pour SMS/WhatsApp">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              <span>Copier 📋</span>
+            </button>
+
+            <button id="btn-manage-stores" class="btn btn-secondary" title="Gérer vos commerces et magasins">
+              <span>🏬 Commerces</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Stores / Commerces Filter Chips Bar -->
+        <div class="grocery-stores-bar-wrapper">
+          <div class="grocery-stores-bar" id="grocery-stores-bar">
+            <!-- Dynamically populated: Tous, Costco, IGA, Marché... -->
+          </div>
+        </div>
+
+        <!-- Smart Quick Add Form -->
+        <div class="grocery-quick-add-card">
+          <form id="grocery-quick-add-form" class="grocery-quick-add-form">
+            <div class="quick-add-input-wrapper">
+              <span class="quick-add-icon">✍️</span>
+              <input type="text" id="grocery-quick-add-input" placeholder="Ajouter un article (ex: 2 L lait 2%, 3 avocats, 500g fraises, café)..." autocomplete="off" required>
+            </div>
+
+            <div class="quick-add-options">
+              <select id="grocery-quick-store" class="custom-select quick-store-select">
+                <!-- Populated dynamically -->
+              </select>
+
+              <button type="button" id="btn-open-scanner" class="btn btn-secondary btn-scanner-trigger" title="Scanner un QR code ou code-barres alimentaire">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><line x1="7" y1="12" x2="17" y2="12"></line></svg>
+                <span>Scanner QR</span>
+              </button>
+
+              <button type="submit" class="btn btn-primary btn-quick-add-submit">
+                <span>+ Ajouter</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Main Items Lists (Grouped by Department) -->
+      <section class="grocery-content-section">
+        <div id="grocery-items-container" class="grocery-items-container">
+          <!-- Dynamic departments and items -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="grocery-empty-state" class="grocery-empty-state hidden">
+          <!-- Dynamic empty state -->
+        </div>
+
+        <!-- Checked Items Section (Dans le panier) -->
+        <div id="grocery-checked-section" class="grocery-checked-section hidden">
+          <div class="checked-section-header">
+            <div class="checked-title-group">
+              <span class="checked-icon">🛒</span>
+              <h3>Dans le panier (<span id="checked-items-count">0</span>)</h3>
+            </div>
+            <div class="checked-actions">
+              <button type="button" id="btn-uncheck-all-items" class="btn btn-sm btn-secondary" title="Tout décocher pour réutiliser la liste">
+                Tout décocher
+              </button>
+              <button type="button" id="btn-clear-checked-items" class="btn btn-sm btn-danger-outline" title="Supprimer définitivement les articles achetés">
+                🗑️ Vider les achetés
+              </button>
+            </div>
+          </div>
+          <div id="grocery-checked-container" class="grocery-checked-container">
+            <!-- Checked items -->
+          </div>
+        </div>
+      </section>
     </div>
 
   </main>
@@ -379,6 +490,72 @@
     </div>
   </div>
 
+  <!-- ==================== IMMERSIVE GROCERY MODE ==================== -->
+  <div class="grocery-immersive-overlay hidden" id="grocery-immersive-overlay">
+    <div class="grocery-immersive-container">
+      
+      <!-- Top Bar: Store Filter, Progress, WakeLock, Exit X -->
+      <div class="grocery-immersive-top-bar">
+        <div class="immersive-top-left">
+          <select id="immersive-store-select" class="custom-select immersive-store-dropdown" title="Filtrer par commerce">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+
+        <div class="immersive-header-center">
+          <div class="immersive-progress-text" id="immersive-progress-text">0 / 0 achetés</div>
+          <div class="immersive-progress-bar-bg">
+            <div class="immersive-progress-bar-fill" id="immersive-progress-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="immersive-top-right">
+          <div class="immersive-wakelock-badge" id="immersive-wakelock-badge" title="Maintien de l'écran actif">
+            <span class="pulse-dot"></span>
+            <span class="badge-text">Écran actif</span>
+          </div>
+
+          <button id="btn-exit-grocery-immersive" class="btn-immersive-exit" title="Quitter le mode immersif (Échap)">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            <span>Quitter</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Scrollable List Area -->
+      <div class="grocery-immersive-body" id="grocery-immersive-body">
+        <div id="immersive-items-list" class="immersive-items-list">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Checked items section in immersive mode -->
+        <div id="immersive-checked-section" class="immersive-checked-section hidden">
+          <div class="immersive-checked-header">
+            <h4>Dans le panier (<span id="immersive-checked-count">0</span>)</h4>
+            <button type="button" id="btn-immersive-clear-checked" class="btn-immersive-link">🗑️ Vider achetés</button>
+          </div>
+          <div id="immersive-checked-list" class="immersive-checked-list"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Fixed Action Bar: Quick Add + Scanner -->
+      <div class="grocery-immersive-bottom-bar">
+        <form id="immersive-quick-add-form" class="immersive-quick-add-form">
+          <div class="immersive-input-wrapper">
+            <input type="text" id="immersive-quick-add-input" class="immersive-input" placeholder="Ajouter un article (ex: 2 L lait, pain)..." autocomplete="off">
+          </div>
+          <button type="button" id="btn-immersive-open-scanner" class="btn-immersive-scanner" title="Scanner QR / Code-barres">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><line x1="7" y1="12" x2="17" y2="12"></line></svg>
+          </button>
+          <button type="submit" class="btn-immersive-add" title="Ajouter l'article" aria-label="Ajouter">
+            <span>＋</span>
+          </button>
+        </form>
+      </div>
+
+    </div>
+  </div>
+
   <!-- ==================== AI SETTINGS MODAL ==================== -->
   <div class="modal-overlay hidden" id="ai-settings-modal-overlay">
     <div class="modal-card ai-settings-modal">
@@ -441,10 +618,197 @@
     </div>
   </div>
 
+  <!-- ==================== QR & BARCODE SCANNER MODAL ==================== -->
+  <div class="modal-overlay hidden" id="scanner-modal-overlay">
+    <div class="modal-card scanner-modal">
+      <button class="modal-close-btn" id="btn-close-scanner" title="Fermer">✕</button>
+
+      <div class="scanner-modal-header">
+        <span class="scanner-header-icon">📷</span>
+        <div>
+          <h2 class="scanner-modal-title">Scanner QR & Code-barres</h2>
+          <p class="scanner-modal-subtitle">Pointez la caméra vers un produit pour l'identifier instantanément.</p>
+        </div>
+      </div>
+
+      <div class="scanner-viewport-container">
+        <video id="scanner-video" class="scanner-video" playsinline muted></video>
+        <div class="scanner-target-reticle">
+          <div class="reticle-corner tl"></div>
+          <div class="reticle-corner tr"></div>
+          <div class="reticle-corner bl"></div>
+          <div class="reticle-corner br"></div>
+          <div class="reticle-scan-line"></div>
+        </div>
+      </div>
+
+      <div id="scanner-hint-text" class="scanner-hint-text"></div>
+
+      <!-- Scanned Result Card Preview -->
+      <div id="scanner-result-card" class="scanner-result-card hidden"></div>
+
+      <!-- Manual Code Input Fallback -->
+      <form id="scanner-manual-form" class="scanner-manual-form">
+        <label for="scanner-manual-input" class="form-label" style="font-size: 0.8125rem;">Ou saisir manuellement le code :</label>
+        <div class="scanner-manual-group">
+          <input type="text" id="scanner-manual-input" class="form-control" placeholder="ex: 3017620422003 ou code QR">
+          <button type="submit" class="btn btn-secondary">Rechercher</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== STORES MANAGEMENT MODAL ==================== -->
+  <div class="modal-overlay hidden" id="stores-modal-overlay">
+    <div class="modal-card stores-modal">
+      <button class="modal-close-btn" id="btn-close-stores-modal" title="Fermer">✕</button>
+
+      <div class="stores-modal-header">
+        <span class="stores-header-icon">🏬</span>
+        <div>
+          <h2 class="stores-modal-title">Gérer vos Commerces</h2>
+          <p class="stores-modal-subtitle">Personnalisez vos magasins habituels (Costco, IGA, Marché, etc.)</p>
+        </div>
+      </div>
+
+      <div class="stores-manage-section">
+        <h4 class="stores-section-title">Commerces enregistrés</h4>
+        <div class="stores-manage-list" id="stores-manage-list">
+          <!-- Stores list -->
+        </div>
+      </div>
+
+      <div class="add-store-section">
+        <h4 class="stores-section-title">+ Ajouter un nouveau commerce</h4>
+        <form id="add-store-form" class="add-store-form">
+          <div class="form-group">
+            <label for="new-store-name" class="form-label">Nom du commerce *</label>
+            <input type="text" id="new-store-name" class="form-control" placeholder="ex: Supermarché PA, Poissonnerie, Pharmacie..." required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Icône / Emoji</label>
+            <input type="hidden" id="new-store-icon" value="🛒">
+            <div class="emoji-picker-container" id="new-store-emoji-picker"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Couleur du badge</label>
+            <input type="hidden" id="new-store-color" value="#C85A32">
+            <div class="color-picker-container" id="new-store-color-picker"></div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">Créer le commerce</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GROCERY ITEM EDIT MODAL ==================== -->
+  <div class="modal-overlay hidden" id="grocery-edit-modal-overlay">
+    <div class="modal-card grocery-edit-modal">
+      <button class="modal-close-btn" id="btn-close-edit-grocery" title="Fermer">✕</button>
+
+      <div class="edit-modal-header">
+        <h2 class="edit-modal-title">Modifier l'article</h2>
+      </div>
+
+      <form id="grocery-edit-form" class="grocery-edit-form">
+        <input type="hidden" id="edit-item-id">
+
+        <div class="form-group">
+          <label for="edit-item-name" class="form-label">Nom de l'article *</label>
+          <input type="text" id="edit-item-name" class="form-control" required>
+        </div>
+
+        <div class="form-row form-grid-2">
+          <div class="form-group">
+            <label for="edit-item-quantity" class="form-label">Quantité</label>
+            <input type="number" step="any" id="edit-item-quantity" class="form-control" placeholder="ex: 2">
+          </div>
+          <div class="form-group">
+            <label for="edit-item-unit" class="form-label">Unité</label>
+            <input type="text" id="edit-item-unit" class="form-control" placeholder="ex: L, kg, boîtes">
+          </div>
+        </div>
+
+        <div class="form-row form-grid-2">
+          <div class="form-group">
+            <label for="edit-item-category" class="form-label">Rayon / Département</label>
+            <select id="edit-item-category" class="form-control">
+              <option value="Fruits & Légumes">🥬 Fruits & Légumes</option>
+              <option value="Produits Laitiers">🥛 Produits Laitiers</option>
+              <option value="Boucherie & Poissonnerie">🥩 Boucherie & Poissonnerie</option>
+              <option value="Boulangerie">🥖 Boulangerie</option>
+              <option value="Épicerie & Condiments">🥫 Épicerie & Condiments</option>
+              <option value="Surgelés">❄️ Surgelés</option>
+              <option value="Boissons">🧃 Boissons</option>
+              <option value="Entretien & Maison">🧼 Entretien & Maison</option>
+              <option value="Autre">🛒 Autre</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="edit-item-store" class="form-label">Commerce / Magasin</label>
+            <select id="edit-item-store" class="form-control">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-item-notes" class="form-label">Notes ou précisions</label>
+          <input type="text" id="edit-item-notes" class="form-control" placeholder="ex: Prendre la marque maison si en rabais">
+        </div>
+
+        <div class="modal-actions-right" style="margin-top: 1.5rem;">
+          <button type="button" class="btn btn-secondary" onclick="document.getElementById('grocery-edit-modal-overlay').classList.add('hidden')">Annuler</button>
+          <button type="submit" class="btn btn-primary">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== RECIPE TO GROCERY TRANSFER MODAL ==================== -->
+  <div class="modal-overlay hidden" id="recipe-to-grocery-modal-overlay">
+    <div class="modal-card recipe-to-grocery-modal">
+      <button class="modal-close-btn" id="btn-close-recipe-to-grocery" title="Fermer">✕</button>
+
+      <div class="transfer-modal-header">
+        <span class="transfer-icon">🛒</span>
+        <div>
+          <h2 class="transfer-title">Ajouter à la liste d'épicerie</h2>
+          <p class="transfer-subtitle" id="transfer-recipe-name">Sélectionnez les ingrédients à acheter.</p>
+        </div>
+      </div>
+
+      <div class="transfer-store-row">
+        <label for="transfer-store-select" class="form-label">Assigner au magasin :</label>
+        <select id="transfer-store-select" class="custom-select">
+          <option value="">Sans magasin spécifique</option>
+        </select>
+      </div>
+
+      <div class="transfer-select-all-bar">
+        <button type="button" id="btn-transfer-toggle-all" class="btn btn-sm btn-tertiary">Tout sélectionner / désélectionner</button>
+      </div>
+
+      <div class="transfer-ingredients-list" id="transfer-ingredients-list">
+        <!-- Checklist of ingredients -->
+      </div>
+
+      <div class="modal-actions-right" style="margin-top: 1.5rem;">
+        <button type="button" class="btn btn-secondary" id="btn-cancel-transfer">Annuler</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-transfer">
+          ✓ Ajouter les ingrédients (<span id="transfer-selected-count">0</span>)
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div class="toast-container" id="toast-container"></div>
 
   <!-- Main Script Module -->
-  <script type="module" src="/js/app.js?v=2.3"></script>
+  <script type="module" src="/js/app.js?v=2.6"></script>
 </body>
 </html>

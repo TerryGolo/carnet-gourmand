@@ -288,6 +288,189 @@ def import_recipe(req: schemas.RecipeImportRequest):
         raise HTTPException(status_code=422, detail=f"Impossible d'extraire la recette depuis cette URL : {str(e)}")
 
 
+# ==================== STORES ENDPOINTS ====================
+
+@app.get("/api/stores", response_model=List[schemas.StoreResponse])
+def read_stores(db: Session = Depends(get_db)):
+    return crud.get_stores(db)
+
+
+@app.post("/api/stores", response_model=schemas.StoreResponse, status_code=status.HTTP_201_CREATED)
+def create_store(store_in: schemas.StoreCreate, db: Session = Depends(get_db)):
+    try:
+        created = crud.create_store(db, store_in=store_in)
+        return schemas.StoreResponse(
+            id=created.id,
+            name=created.name,
+            icon=created.icon,
+            color=created.color,
+            position=created.position,
+            created_at=created.created_at,
+            items_count=0
+        )
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=f"Impossible de créer le commerce : {str(e)}")
+
+
+@app.put("/api/stores/{store_id}", response_model=schemas.StoreResponse)
+def update_store(store_id: int, store_update: schemas.StoreUpdate, db: Session = Depends(get_db)):
+    updated = crud.update_store(db, store_id=store_id, store_update=store_update)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Commerce introuvable")
+    return schemas.StoreResponse(
+        id=updated.id,
+        name=updated.name,
+        icon=updated.icon,
+        color=updated.color,
+        position=updated.position,
+        created_at=updated.created_at,
+        items_count=len([i for i in updated.grocery_items if not i.is_checked])
+    )
+
+
+@app.delete("/api/stores/{store_id}", status_code=status.HTTP_200_OK)
+def delete_store(store_id: int, db: Session = Depends(get_db)):
+    success = crud.delete_store(db, store_id=store_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Commerce introuvable")
+    return {"message": f"Commerce {store_id} supprimé avec succès"}
+
+
+# ==================== GROCERY ITEMS ENDPOINTS ====================
+
+@app.get("/api/grocery", response_model=List[schemas.GroceryItemResponse])
+def read_grocery_items(
+    store_id: Optional[int] = Query(None, description="Filtrer par commerce (0 pour sans commerce)"),
+    is_checked: Optional[bool] = Query(None, description="Filtrer par statut acheté"),
+    category: Optional[str] = Query(None, description="Filtrer par rayon"),
+    db: Session = Depends(get_db)
+):
+    return crud.get_grocery_items(db, store_id=store_id, is_checked=is_checked, category=category)
+
+
+@app.post("/api/grocery", response_model=schemas.GroceryItemResponse, status_code=status.HTTP_201_CREATED)
+def create_grocery_item(item_in: schemas.GroceryItemCreate, db: Session = Depends(get_db)):
+    return crud.create_grocery_item(db, item_in=item_in)
+
+
+@app.post("/api/grocery/bulk", response_model=List[schemas.GroceryItemResponse], status_code=status.HTTP_201_CREATED)
+def create_bulk_grocery_items(bulk_in: schemas.GroceryItemBulkCreate, db: Session = Depends(get_db)):
+    return crud.bulk_create_grocery_items(db, bulk_in=bulk_in)
+
+
+@app.put("/api/grocery/{item_id}", response_model=schemas.GroceryItemResponse)
+def update_grocery_item(item_id: int, item_update: schemas.GroceryItemUpdate, db: Session = Depends(get_db)):
+    updated = crud.update_grocery_item(db, item_id=item_id, item_update=item_update)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Article introuvable")
+    return updated
+
+
+@app.post("/api/grocery/{item_id}/toggle", response_model=schemas.GroceryItemResponse)
+def toggle_grocery_item(item_id: int, db: Session = Depends(get_db)):
+    updated = crud.toggle_grocery_item(db, item_id=item_id)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Article introuvable")
+    return updated
+
+
+@app.delete("/api/grocery/{item_id}", status_code=status.HTTP_200_OK)
+def delete_grocery_item(item_id: int, db: Session = Depends(get_db)):
+    success = crud.delete_grocery_item(db, item_id=item_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Article introuvable")
+    return {"message": f"Article {item_id} supprimé avec succès"}
+
+
+@app.delete("/api/grocery-clear-checked", status_code=status.HTTP_200_OK)
+def clear_checked_items(
+    store_id: Optional[int] = Query(None, description="Vider uniquement pour ce commerce"),
+    db: Session = Depends(get_db)
+):
+    count = crud.clear_checked_grocery_items(db, store_id=store_id)
+    return {"message": f"{count} articles achetés supprimés", "deleted_count": count}
+
+
+@app.post("/api/grocery-uncheck-all", status_code=status.HTTP_200_OK)
+def uncheck_all_items(
+    store_id: Optional[int] = Query(None, description="Décocher uniquement pour ce commerce"),
+    db: Session = Depends(get_db)
+):
+    count = crud.uncheck_all_grocery_items(db, store_id=store_id)
+    return {"message": f"{count} articles décochés", "uncheck_count": count}
+
+
+# ==================== BARCODE / QR SCANNER LOOKUP ====================
+
+@app.get("/api/barcode/{barcode}", response_model=schemas.BarcodeLookupResponse)
+async def lookup_barcode(barcode: str):
+    clean_code = barcode.strip()
+    if not clean_code:
+        raise HTTPException(status_code=400, detail="Code-barres invalide")
+
+    # 1. Query Open Food Facts API
+    try:
+        import httpx
+        url = f"https://world.openfoodfacts.org/api/v2/product/{clean_code}.json"
+        headers = {"User-Agent": "CarnetGourmand/1.0 (contact@carnetgourmand.app)"}
+        async with httpx.AsyncClient(timeout=4.0) as client:
+            resp = await client.get(url, headers=headers)
+            if resp.status_code == 200:
+                data = resp.json()
+                if data.get("status") == 1 and "product" in data:
+                    product = data["product"]
+                    name = product.get("product_name_fr") or product.get("product_name") or "Produit scanné"
+                    brand = product.get("brands")
+                    image_url = product.get("image_front_url") or product.get("image_url")
+                    
+                    # Deduce grocery category/rayon
+                    raw_cat = product.get("categories_tags", [])
+                    category = "Autre"
+                    for cat in raw_cat:
+                        cat_lower = cat.lower()
+                        if any(k in cat_lower for k in ["fruit", "vegetable", "legume", "salade"]):
+                            category = "Fruits & Légumes"
+                            break
+                        elif any(k in cat_lower for k in ["dairy", "lait", "fromage", "yaourt", "beurre"]):
+                            category = "Produits Laitiers"
+                            break
+                        elif any(k in cat_lower for k in ["meat", "viande", "boucherie", "poisson", "fish"]):
+                            category = "Boucherie & Poissonnerie"
+                            break
+                        elif any(k in cat_lower for k in ["bread", "pain", "boulangerie", "patisserie"]):
+                            category = "Boulangerie"
+                            break
+                        elif any(k in cat_lower for k in ["frozen", "surge"]):
+                            category = "Surgelés"
+                            break
+                        elif any(k in cat_lower for k in ["beverage", "boisson", "juice", "jus", "cafe", "the"]):
+                            category = "Boissons"
+                            break
+                        elif any(k in cat_lower for k in ["grocer", "epicerie", "pate", "riz", "sauce", "epice"]):
+                            category = "Épicerie & Condiments"
+                            break
+
+                    return schemas.BarcodeLookupResponse(
+                        code=clean_code,
+                        name=name,
+                        brand=brand,
+                        category=category,
+                        image_url=image_url,
+                        found=True
+                    )
+    except Exception:
+        # Fallback if network issue or off API unreachable
+        pass
+
+    return schemas.BarcodeLookupResponse(
+        code=clean_code,
+        name=f"Article #{clean_code}",
+        category="Autre",
+        found=False
+    )
+
+
 # ==================== METADATA & FILTERS ====================
 
 @app.get("/api/categories", response_model=List[schemas.CategoryCount])

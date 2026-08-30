@@ -173,3 +173,119 @@ class AIRefineDraftRequest(BaseModel):
 class AIStatusResponse(BaseModel):
     configured: bool = Field(..., description="Indique si une clé Gemini/GCP est configurée sur le serveur")
     model: str = Field(default="gemini-3.6-flash", description="Modèle Gemini utilisé")
+
+
+# ==================== STORES & GROCERY SCHEMAS ====================
+
+class StoreBase(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100, description="Nom du commerce (ex: Costco, IGA, Marché)")
+    icon: Optional[str] = Field(default="🛒", description="Emoji ou icône")
+    color: Optional[str] = Field(default="#C85A32", description="Couleur du badge hex")
+    position: Optional[int] = Field(default=0, description="Ordre d'affichage")
+
+
+class StoreCreate(StoreBase):
+    pass
+
+
+class StoreUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    icon: Optional[str] = Field(default=None)
+    color: Optional[str] = Field(default=None)
+    position: Optional[int] = Field(default=None)
+
+
+class StoreResponse(StoreBase):
+    id: int
+    created_at: datetime.datetime
+    items_count: Optional[int] = Field(default=0, description="Nombre d'articles restants à acheter")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class GroceryItemBase(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255, description="Nom de l'article")
+    quantity: Optional[float] = Field(default=None, description="Quantité numérique")
+    unit: Optional[str] = Field(default=None, description="Unité de mesure (L, kg, unité...)")
+    category: Optional[str] = Field(default="Autre", description="Rayon (Fruits & Légumes, Boucherie, etc.)")
+    notes: Optional[str] = Field(default=None, description="Notes optionnelles")
+    barcode: Optional[str] = Field(default=None, description="Code QR ou code-barres scanné")
+    is_checked: Optional[bool] = Field(default=False, description="Article acheté ou coché")
+    store_id: Optional[int] = Field(default=None, description="ID du commerce associé")
+    position: Optional[int] = Field(default=0, description="Position dans la liste")
+
+
+class GroceryItemCreate(GroceryItemBase):
+    pass
+
+
+class GroceryItemUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    quantity: Optional[float] = Field(default=None)
+    unit: Optional[str] = Field(default=None)
+    category: Optional[str] = Field(default=None)
+    notes: Optional[str] = Field(default=None)
+    barcode: Optional[str] = Field(default=None)
+    is_checked: Optional[bool] = Field(default=None)
+    store_id: Optional[int] = Field(default=None)
+    position: Optional[int] = Field(default=None)
+
+
+class GroceryItemBulkCreate(BaseModel):
+    items: List[GroceryItemCreate] = Field(..., description="Liste d'articles à insérer en lot (ex: depuis une recette)")
+    default_store_id: Optional[int] = Field(default=None, description="Commerce par défaut pour les articles sans commerce spécifié")
+
+
+class GroceryItemResponse(GroceryItemBase):
+    id: int
+    created_at: datetime.datetime
+    updated_at: datetime.datetime
+    store: Optional[StoreResponse] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ==================== PANTRY SCHEMAS (FRIGO & GARDE-MANGER) ====================
+
+class PantryItemBase(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255)
+    quantity: Optional[float] = Field(default=None)
+    unit: Optional[str] = Field(default=None)
+    location: Optional[str] = Field(default="Frigo", description="Frigo, Congélateur, Garde-manger")
+    expiration_date: Optional[datetime.datetime] = Field(default=None)
+    status: Optional[str] = Field(default="Disponible", description="Disponible, Bientôt vide, Épuisé")
+    barcode: Optional[str] = Field(default=None)
+
+
+class PantryItemCreate(PantryItemBase):
+    pass
+
+
+class PantryItemUpdate(BaseModel):
+    name: Optional[str] = None
+    quantity: Optional[float] = None
+    unit: Optional[str] = None
+    location: Optional[str] = None
+    expiration_date: Optional[datetime.datetime] = None
+    status: Optional[str] = None
+    barcode: Optional[str] = None
+
+
+class PantryItemResponse(PantryItemBase):
+    id: int
+    created_at: datetime.datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ==================== BARCODE / QR SCANNER SCHEMAS ====================
+
+class BarcodeLookupResponse(BaseModel):
+    code: str
+    name: Optional[str] = None
+    brand: Optional[str] = None
+    category: Optional[str] = None
+    quantity: Optional[float] = None
+    unit: Optional[str] = None
+    image_url: Optional[str] = None
+    found: bool = False

@@ -7,6 +7,7 @@ import { RecipesComponent } from './recipes.js';
 import { RecipeDetailComponent } from './recipe-detail.js';
 import { RecipeFormComponent } from './recipe-form.js';
 import { CookingModeComponent } from './cooking-mode.js';
+import { GroceryComponent } from './grocery.js';
 
 // Toast Notification Manager
 function showToast(message, type = 'success') {
@@ -139,9 +140,57 @@ const AISettingsModal = {
   }
 };
 
+// Application View Switcher Helper
+function switchMainTab(tabName, pushUrl = true) {
+  const catalogView = document.getElementById('catalog-view');
+  const groceryView = document.getElementById('grocery-view');
+  const navRecipes = document.getElementById('nav-tab-recipes');
+  const navGrocery = document.getElementById('nav-tab-grocery');
+
+  if (tabName === 'grocery') {
+    if (catalogView) catalogView.classList.add('hidden');
+    if (groceryView) groceryView.classList.remove('hidden');
+    if (navRecipes) navRecipes.classList.remove('active');
+    if (navGrocery) navGrocery.classList.add('active');
+
+    // Close any opened recipe modal/view
+    if (RecipeDetailComponent.currentRecipe) {
+      RecipeDetailComponent.close(false);
+    }
+    if (RecipeFormComponent.modalOverlay && !RecipeFormComponent.modalOverlay.classList.contains('hidden')) {
+      RecipeFormComponent.close(false);
+    }
+
+    if (pushUrl && window.location.pathname !== '/epicerie') {
+      window.history.pushState({ tab: 'grocery' }, '', '/epicerie');
+    }
+    document.title = "Carnet Gourmand 🛒 - Liste d'Épicerie";
+    GroceryComponent.loadData();
+  } else {
+    if (groceryView) groceryView.classList.add('hidden');
+    if (catalogView) catalogView.classList.remove('hidden');
+    if (navGrocery) navGrocery.classList.remove('active');
+    if (navRecipes) navRecipes.classList.add('active');
+
+    if (pushUrl && window.location.pathname === '/epicerie') {
+      window.history.pushState({ tab: 'recipes' }, '', '/');
+    }
+    document.title = 'Carnet Gourmand 🍳 - Vos Recettes Maison';
+  }
+}
+
 // Application Router & Deep Linking
 const Router = {
   async handleRoute(path = window.location.pathname) {
+    // 0. Check Grocery Route: /epicerie or /grocery
+    if (path === '/epicerie' || path === '/grocery') {
+      switchMainTab('grocery', false);
+      return;
+    }
+
+    // Otherwise ensure recipes tab is active
+    switchMainTab('recipes', false);
+
     // 1. Check Recipe Detail Route: /recettes/:id or /recettes/:id-:slug or /recipe/:id
     const recipeMatch = path.match(/^\/(?:recettes|recipes)\/(\d+)(?:-[\w-]+)?$/);
     if (recipeMatch) {
@@ -201,6 +250,9 @@ const Router = {
 
 function initApp() {
   // 1. Initialize Components
+  GroceryComponent.init();
+  GroceryComponent.loadData();
+
   RecipeDetailComponent.init({
     onStartCooking: (recipe, servings) => {
       CookingModeComponent.start(recipe, servings);
@@ -278,10 +330,26 @@ function initApp() {
 
   AISettingsModal.init();
 
-  // 2. Global Header Event Listeners
+  // 2. Global Header Event Listeners & Tab Switching
+  const navTabRecipes = document.getElementById('nav-tab-recipes');
+  const navTabGrocery = document.getElementById('nav-tab-grocery');
+
+  if (navTabRecipes) {
+    navTabRecipes.addEventListener('click', () => {
+      switchMainTab('recipes', true);
+    });
+  }
+
+  if (navTabGrocery) {
+    navTabGrocery.addEventListener('click', () => {
+      switchMainTab('grocery', true);
+    });
+  }
+
   const btnCreate = document.getElementById('btn-open-create');
   if (btnCreate) {
     btnCreate.addEventListener('click', () => {
+      switchMainTab('recipes', false);
       RecipeFormComponent.openCreate(true);
     });
   }
@@ -289,6 +357,7 @@ function initApp() {
   const btnImport = document.getElementById('btn-open-import');
   if (btnImport) {
     btnImport.addEventListener('click', () => {
+      switchMainTab('recipes', false);
       RecipeFormComponent.openCreate(true);
       setTimeout(() => {
         const input = document.getElementById('import-url-input');
@@ -301,6 +370,7 @@ function initApp() {
   if (logo) {
     logo.addEventListener('click', (e) => {
       e.preventDefault();
+      switchMainTab('recipes', true);
       RecipesComponent.resetFilters();
       if (RecipeDetailComponent.currentRecipe) {
         RecipeDetailComponent.close(true);

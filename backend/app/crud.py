@@ -207,3 +207,217 @@ def get_tags_with_counts(db: Session) -> List[schemas.TagCount]:
         .all()
     )
     return [schemas.TagCount(tag=tag, count=cnt) for tag, cnt in results]
+
+
+# ==================== STORES CRUD ====================
+
+def get_stores(db: Session) -> List[schemas.StoreResponse]:
+    stores = db.query(models.Store).order_by(models.Store.position.asc(), models.Store.name.asc()).all()
+    results = []
+    for store in stores:
+        unchecked_count = (
+            db.query(func.count(models.GroceryItem.id))
+            .filter(models.GroceryItem.store_id == store.id, models.GroceryItem.is_checked == False)
+            .scalar() or 0
+        )
+        results.append(
+            schemas.StoreResponse(
+                id=store.id,
+                name=store.name,
+                icon=store.icon or "🛒",
+                color=store.color or "#C85A32",
+                position=store.position or 0,
+                created_at=store.created_at,
+                items_count=unchecked_count
+            )
+        )
+    return results
+
+
+def get_store(db: Session, store_id: int) -> Optional[models.Store]:
+    return db.query(models.Store).filter(models.Store.id == store_id).first()
+
+
+def create_store(db: Session, store_in: schemas.StoreCreate) -> models.Store:
+    clean_name = store_in.name.strip()
+    db_store = models.Store(
+        name=clean_name,
+        icon=store_in.icon or "🛒",
+        color=store_in.color or "#C85A32",
+        position=store_in.position or 0
+    )
+    db.add(db_store)
+    db.commit()
+    db.refresh(db_store)
+    return db_store
+
+
+def update_store(db: Session, store_id: int, store_update: schemas.StoreUpdate) -> Optional[models.Store]:
+    db_store = get_store(db, store_id)
+    if not db_store:
+        return None
+    if store_update.name is not None:
+        db_store.name = store_update.name.strip()
+    if store_update.icon is not None:
+        db_store.icon = store_update.icon
+    if store_update.color is not None:
+        db_store.color = store_update.color
+    if store_update.position is not None:
+        db_store.position = store_update.position
+    db.commit()
+    db.refresh(db_store)
+    return db_store
+
+
+def delete_store(db: Session, store_id: int) -> bool:
+    db_store = get_store(db, store_id)
+    if not db_store:
+        return False
+    # Set grocery items store_id to NULL to preserve standalone items
+    db.query(models.GroceryItem).filter(models.GroceryItem.store_id == store_id).update({models.GroceryItem.store_id: None})
+    db.delete(db_store)
+    db.commit()
+    return True
+
+
+# ==================== GROCERY ITEMS CRUD ====================
+
+def get_grocery_items(
+    db: Session,
+    store_id: Optional[int] = None,
+    is_checked: Optional[bool] = None,
+    category: Optional[str] = None
+) -> List[models.GroceryItem]:
+    query = db.query(models.GroceryItem)
+    if store_id is not None:
+        if store_id == 0:  # 0 indicates items with no store assigned
+            query = query.filter(models.GroceryItem.store_id.is_(None))
+        else:
+            query = query.filter(models.GroceryItem.store_id == store_id)
+    if is_checked is not None:
+        query = query.filter(models.GroceryItem.is_checked == is_checked)
+    if category and category.lower() != "tous":
+        query = query.filter(func.lower(models.GroceryItem.category) == category.lower())
+    
+    return query.order_by(
+        models.GroceryItem.is_checked.asc(),
+        models.GroceryItem.category.asc(),
+        models.GroceryItem.position.asc(),
+        models.GroceryItem.created_at.desc()
+    ).all()
+
+
+def get_grocery_item(db: Session, item_id: int) -> Optional[models.GroceryItem]:
+    return db.query(models.GroceryItem).filter(models.GroceryItem.id == item_id).first()
+
+
+def create_grocery_item(db: Session, item_in: schemas.GroceryItemCreate) -> models.GroceryItem:
+    db_item = models.GroceryItem(
+        name=item_in.name.strip(),
+        quantity=item_in.quantity,
+        unit=item_in.unit.strip() if item_in.unit else None,
+        category=item_in.category.strip() if item_in.category else "Autre",
+        notes=item_in.notes.strip() if item_in.notes else None,
+        barcode=item_in.barcode.strip() if item_in.barcode else None,
+        is_checked=item_in.is_checked or False,
+        store_id=item_in.store_id,
+        position=item_in.position or 0
+    )
+    db.add(db_item)
+    db.commit()
+    db.refresh(db_item)
+    return db_item
+
+
+def bulk_create_grocery_items(db: Session, bulk_in: schemas.GroceryItemBulkCreate) -> List[models.GroceryItem]:
+    created_items = []
+    for item_data in bulk_in.items:
+        store_id = item_data.store_id if item_data.store_id is not None else bulk_in.default_store_id
+        db_item = models.GroceryItem(
+            name=item_data.name.strip(),
+            quantity=item_data.quantity,
+            unit=item_data.unit.strip() if item_data.unit else None,
+            category=item_data.category.strip() if item_data.category else "Autre",
+            notes=item_data.notes.strip() if item_data.notes else None,
+            barcode=item_data.barcode.strip() if item_data.barcode else None,
+            is_checked=item_data.is_checked or False,
+            store_id=store_id,
+            position=item_data.position or 0
+        )
+        db.add(db_item)
+        created_items.append(db_item)
+    db.commit()
+    for item in created_items:
+        db.refresh(item)
+    return created_items
+
+
+def update_grocery_item(db: Session, item_id: int, item_update: schemas.GroceryItemUpdate) -> Optional[models.GroceryItem]:
+    db_item = get_grocery_item(db, item_id)
+    if not db_item:
+        return None
+    if item_update.name is not None:
+        db_item.name = item_update.name.strip()
+    if item_update.quantity is not None:
+        db_item.quantity = item_update.quantity
+    if item_update.unit is not None:
+        db_item.unit = item_update.unit.strip() if item_update.unit else None
+    if item_update.category is not None:
+        db_item.category = item_update.category.strip() if item_update.category else "Autre"
+    if item_update.notes is not None:
+        db_item.notes = item_update.notes.strip() if item_update.notes else None
+    if item_update.barcode is not None:
+        db_item.barcode = item_update.barcode.strip() if item_update.barcode else None
+    if item_update.is_checked is not None:
+        db_item.is_checked = item_update.is_checked
+    if item_update.store_id is not None:
+        db_item.store_id = item_update.store_id if item_update.store_id != 0 else None
+    if item_update.position is not None:
+        db_item.position = item_update.position
+
+    db.commit()
+    db.refresh(db_item)
+    return db_item
+
+
+def toggle_grocery_item(db: Session, item_id: int) -> Optional[models.GroceryItem]:
+    db_item = get_grocery_item(db, item_id)
+    if not db_item:
+        return None
+    db_item.is_checked = not db_item.is_checked
+    db.commit()
+    db.refresh(db_item)
+    return db_item
+
+
+def delete_grocery_item(db: Session, item_id: int) -> bool:
+    db_item = get_grocery_item(db, item_id)
+    if not db_item:
+        return False
+    db.delete(db_item)
+    db.commit()
+    return True
+
+
+def clear_checked_grocery_items(db: Session, store_id: Optional[int] = None) -> int:
+    query = db.query(models.GroceryItem).filter(models.GroceryItem.is_checked == True)
+    if store_id is not None:
+        if store_id == 0:
+            query = query.filter(models.GroceryItem.store_id.is_(None))
+        else:
+            query = query.filter(models.GroceryItem.store_id == store_id)
+    deleted_count = query.delete(synchronize_session=False)
+    db.commit()
+    return deleted_count
+
+
+def uncheck_all_grocery_items(db: Session, store_id: Optional[int] = None) -> int:
+    query = db.query(models.GroceryItem).filter(models.GroceryItem.is_checked == True)
+    if store_id is not None:
+        if store_id == 0:
+            query = query.filter(models.GroceryItem.store_id.is_(None))
+        else:
+            query = query.filter(models.GroceryItem.store_id == store_id)
+    updated_count = query.update({models.GroceryItem.is_checked: False}, synchronize_session=False)
+    db.commit()
+    return updated_count

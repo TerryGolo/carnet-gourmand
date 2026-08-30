@@ -164,5 +164,144 @@ export const API = {
     const res = await fetch('/api/tags');
     if (!res.ok) return [];
     return res.json();
+  },
+
+  // ==================== STORES API ====================
+
+  async getStores() {
+    const res = await fetch('/api/stores');
+    if (!res.ok) throw new Error('Erreur lors du chargement des commerces');
+    return res.json();
+  },
+
+  async createStore(storeData) {
+    const res = await fetch('/api/stores', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(storeData)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Erreur lors de la création du commerce');
+    }
+    return res.json();
+  },
+
+  async updateStore(id, storeData) {
+    const res = await fetch(`/api/stores/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(storeData)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Erreur lors de la mise à jour du commerce');
+    }
+    return res.json();
+  },
+
+  async deleteStore(id) {
+    const res = await fetch(`/api/stores/${id}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) throw new Error('Erreur lors de la suppression du commerce');
+    return res.json();
+  },
+
+  // ==================== GROCERY API ====================
+
+  async getGroceryItems(storeId = null, isChecked = null, category = null) {
+    const query = new URLSearchParams();
+    if (storeId !== null && storeId !== undefined) query.append('store_id', storeId);
+    if (isChecked !== null && isChecked !== undefined) query.append('is_checked', isChecked);
+    if (category) query.append('category', category);
+
+    const res = await fetch(`/api/grocery?${query.toString()}`);
+    if (!res.ok) throw new Error("Erreur lors du chargement de la liste d'épicerie");
+    return res.json();
+  },
+
+  async createGroceryItem(itemData) {
+    const res = await fetch('/api/grocery', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(itemData)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Erreur lors de l'ajout de l'article");
+    }
+    return res.json();
+  },
+
+  async bulkCreateGroceryItems(items, defaultStoreId = null) {
+    const res = await fetch('/api/grocery/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items, default_store_id: defaultStoreId })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Erreur lors de l'ajout en lot des articles");
+    }
+    return res.json();
+  },
+
+  async updateGroceryItem(id, itemData) {
+    const res = await fetch(`/api/grocery/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(itemData)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || "Erreur lors de la mise à jour de l'article");
+    }
+    return res.json();
+  },
+
+  async toggleGroceryItem(id) {
+    const res = await fetch(`/api/grocery/${id}/toggle`, {
+      method: 'POST'
+    });
+    if (!res.ok) throw new Error("Erreur lors du changement d'état");
+    return res.json();
+  },
+
+  async deleteGroceryItem(id) {
+    const res = await fetch(`/api/grocery/${id}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) throw new Error("Erreur lors de la suppression de l'article");
+    return res.json();
+  },
+
+  async clearCheckedGroceryItems(storeId = null) {
+    const query = new URLSearchParams();
+    if (storeId !== null && storeId !== undefined) query.append('store_id', storeId);
+    const res = await fetch(`/api/grocery-clear-checked?${query.toString()}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) throw new Error('Erreur lors du nettoyage des articles achetés');
+    return res.json();
+  },
+
+  async uncheckAllGroceryItems(storeId = null) {
+    const query = new URLSearchParams();
+    if (storeId !== null && storeId !== undefined) query.append('store_id', storeId);
+    const res = await fetch(`/api/grocery-uncheck-all?${query.toString()}`, {
+      method: 'POST'
+    });
+    if (!res.ok) throw new Error('Erreur lors de la réinitialisation');
+    return res.json();
+  },
+
+  // ==================== BARCODE / QR SCANNER API ====================
+
+  async lookupBarcode(code) {
+    const res = await fetch(`/api/barcode/${encodeURIComponent(code)}`);
+    if (!res.ok) throw new Error('Erreur lors de la recherche du code-barres');
+    return res.json();
   }
 };
+

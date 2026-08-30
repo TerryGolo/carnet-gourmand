@@ -97,3 +97,56 @@ class Tag(Base):
     name = Column(String(100), unique=True, nullable=False, index=True)
 
     recipes = relationship("Recipe", secondary=recipe_tags, back_populates="tags")
+
+
+class Store(Base):
+    """Commerce ou emplacement d'achat (ex: Costco, IGA, Marché local, Pharmacie)"""
+    __tablename__ = "stores"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(100), unique=True, nullable=False, index=True)
+    icon = Column(String(20), default="🛒")
+    color = Column(String(20), default="#C85A32")
+    position = Column(Integer, default=0)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.timezone.utc))
+
+    grocery_items = relationship("GroceryItem", back_populates="store")
+
+
+class GroceryItem(Base):
+    """Article dans la liste d'épicerie, totalement autonome des recettes"""
+    __tablename__ = "grocery_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    store_id = Column(Integer, ForeignKey("stores.id", ondelete="SET NULL"), nullable=True, index=True)
+    name = Column(String(255), nullable=False, index=True)
+    quantity = Column(Float, nullable=True)
+    unit = Column(String(50), nullable=True)
+    category = Column(String(100), default="Autre", index=True)  # Rayon (Fruits & Légumes, Frais...)
+    notes = Column(String(255), nullable=True)
+    barcode = Column(String(100), nullable=True, index=True)  # Code QR ou code-barres scanné
+    is_checked = Column(Boolean, default=False, index=True)
+    position = Column(Integer, default=0)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.timezone.utc))
+    updated_at = Column(
+        DateTime,
+        default=lambda: datetime.datetime.now(datetime.timezone.utc),
+        onupdate=lambda: datetime.datetime.now(datetime.timezone.utc)
+    )
+
+    store = relationship("Store", back_populates="grocery_items")
+
+
+class PantryItem(Base):
+    """Aliment stocké dans le frigo, congélateur ou garde-manger"""
+    __tablename__ = "pantry_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(255), nullable=False, index=True)
+    quantity = Column(Float, nullable=True)
+    unit = Column(String(50), nullable=True)
+    location = Column(String(50), default="Frigo", index=True)  # Frigo, Congélateur, Garde-manger
+    expiration_date = Column(DateTime, nullable=True)
+    status = Column(String(50), default="Disponible")  # Disponible, Bientôt vide, Épuisé
+    barcode = Column(String(100), nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.timezone.utc))

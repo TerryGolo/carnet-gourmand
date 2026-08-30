@@ -105,7 +105,7 @@ carnet-gourmand/
 
 ---
 
-## 4. Modèle de Données (Évolutif Phase 1 & 2)
+## 4. Modèle de Données (Évolutif & Découplé)
 
 ```mermaid
 erDiagram
@@ -114,10 +114,7 @@ erDiagram
     RECIPE ||--o{ RECIPE_TAG : categorized_by
     TAG ||--o{ RECIPE_TAG : tags
 
-    %% Phase 2 future tables
-    MEAL_PLAN ||--o{ MEAL_PLAN_ITEM : contains
-    RECIPE ||--o{ MEAL_PLAN_ITEM : scheduled_in
-    GROCERY_LIST ||--o{ GROCERY_ITEM : contains
+    STORE ||--o{ GROCERY_ITEM : "contient (optionnel)"
 
     RECIPE {
         int id PK
@@ -135,22 +132,38 @@ erDiagram
         datetime created_at
     }
 
-    RECIPE_INGREDIENT {
+    STORE {
         int id PK
-        int recipe_id FK
-        float quantity
-        string unit
         string name
-        string notes
+        string icon
+        string color
         int position
+        datetime created_at
     }
 
-    RECIPE_STEP {
+    GROCERY_ITEM {
         int id PK
-        int recipe_id FK
-        int step_number
-        text instruction
-        int timer_seconds
+        int store_id FK "nullable, ondelete=SET NULL"
+        string name
+        float quantity
+        string unit
+        string category
+        string notes
+        boolean is_checked
+        int position
+        datetime created_at
+        datetime updated_at
+    }
+
+    PANTRY_ITEM {
+        int id PK
+        string name
+        float quantity
+        string unit
+        string location
+        date expiration_date
+        string status
+        datetime created_at
     }
 ```
 

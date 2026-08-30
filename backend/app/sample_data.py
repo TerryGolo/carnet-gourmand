@@ -482,29 +482,72 @@ SAMPLE_RECIPES = [
 ]
 
 
-def populate_sample_data(db: Session):
-    """Adds default recipes if database is empty"""
-    count = db.query(models.Recipe).count()
-    if count > 0:
-        return
+DEFAULT_STORES = [
+    {"name": "Supermarché / IGA", "icon": "🛒", "color": "#C85A32", "position": 0},
+    {"name": "Costco", "icon": "📦", "color": "#2563EB", "position": 1},
+    {"name": "Marché Local & Primeur", "icon": "🥬", "color": "#16A34A", "position": 2},
+    {"name": "Boulangerie & Pâtisserie", "icon": "🥖", "color": "#D97706", "position": 3},
+    {"name": "Pharmacie", "icon": "💊", "color": "#059669", "position": 4}
+]
 
-    for rec_data in SAMPLE_RECIPES:
-        recipe_create = schemas.RecipeCreate(
-            title=rec_data["title"],
-            description=rec_data["description"],
-            category=rec_data["category"],
-            prep_time_min=rec_data["prep_time_min"],
-            cook_time_min=rec_data["cook_time_min"],
-            rest_time_min=rec_data["rest_time_min"],
-            base_servings=rec_data["base_servings"],
-            difficulty=rec_data["difficulty"],
-            cost=rec_data["cost"],
-            image_url=rec_data["image_url"],
-            source_url=rec_data["source_url"],
-            notes=rec_data["notes"],
-            is_favorite=rec_data["is_favorite"],
-            tags=rec_data["tags"],
-            ingredients=[schemas.IngredientCreate(**i) for i in rec_data["ingredients"]],
-            steps=[schemas.StepCreate(**s) for s in rec_data["steps"]]
-        )
-        crud.create_recipe(db, recipe_create)
+SAMPLE_GROCERY_ITEMS = [
+    {"name": "Lait 2%", "quantity": 2, "unit": "L", "category": "Produits Laitiers", "notes": "Frais", "store_index": 0},
+    {"name": "Pommes Honeycrisp", "quantity": 6, "unit": "unités", "category": "Fruits & Légumes", "notes": "Bien croquantes", "store_index": 0},
+    {"name": "Café en grains", "quantity": 1, "unit": "kg", "category": "Épicerie & Condiments", "notes": "Torréfaction brune", "store_index": 1},
+    {"name": "Papier essuie-tout", "quantity": 1, "unit": "paquet", "category": "Entretien & Maison", "notes": "Format géant", "store_index": 1},
+    {"name": "Avocats Hass mûrs", "quantity": 4, "unit": "unités", "category": "Fruits & Légumes", "notes": "Pour guacamole", "store_index": 2},
+    {"name": "Baguette tradition", "quantity": 2, "unit": "unités", "category": "Boulangerie", "notes": "Bien cuite", "store_index": 3}
+]
+
+
+def populate_sample_data(db: Session):
+    """Adds default recipes, stores and sample grocery items if database is empty"""
+    # 1. Populate recipes
+    recipe_count = db.query(models.Recipe).count()
+    if recipe_count == 0:
+        for rec_data in SAMPLE_RECIPES:
+            recipe_create = schemas.RecipeCreate(
+                title=rec_data["title"],
+                description=rec_data["description"],
+                category=rec_data["category"],
+                prep_time_min=rec_data["prep_time_min"],
+                cook_time_min=rec_data["cook_time_min"],
+                rest_time_min=rec_data["rest_time_min"],
+                base_servings=rec_data["base_servings"],
+                difficulty=rec_data["difficulty"],
+                cost=rec_data["cost"],
+                image_url=rec_data["image_url"],
+                source_url=rec_data["source_url"],
+                notes=rec_data["notes"],
+                is_favorite=rec_data["is_favorite"],
+                tags=rec_data["tags"],
+                ingredients=[schemas.IngredientCreate(**i) for i in rec_data["ingredients"]],
+                steps=[schemas.StepCreate(**s) for s in rec_data["steps"]]
+            )
+            crud.create_recipe(db, recipe_create)
+
+    # 2. Populate default stores
+    store_count = db.query(models.Store).count()
+    created_stores = []
+    if store_count == 0:
+        for s in DEFAULT_STORES:
+            store_obj = crud.create_store(db, schemas.StoreCreate(**s))
+            created_stores.append(store_obj)
+    else:
+        created_stores = db.query(models.Store).order_by(models.Store.position.asc()).all()
+
+    # 3. Populate sample grocery items if empty
+    grocery_count = db.query(models.GroceryItem).count()
+    if grocery_count == 0 and created_stores:
+        for item in SAMPLE_GROCERY_ITEMS:
+            store_idx = item.get("store_index", 0)
+            store_id = created_stores[store_idx].id if store_idx < len(created_stores) else None
+            item_in = schemas.GroceryItemCreate(
+                name=item["name"],
+                quantity=item.get("quantity"),
+                unit=item.get("unit"),
+                category=item.get("category", "Autre"),
+                notes=item.get("notes"),
+                store_id=store_id
+            )
+            crud.create_grocery_item(db, item_in)
